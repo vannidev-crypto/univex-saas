@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+  <meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Instituciones — UniVex Platform</title>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet"/>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/animejs/3.2.1/anime.min.js"></script>
+  <link rel="stylesheet" href="../assets/css/platform.css"/>
+  <script>tailwind.config={darkMode:'class',theme:{extend:{fontFamily:{display:['Syne','sans-serif'],body:['DM Sans','sans-serif']}}}}</script>
+</head>
+<body class="font-body">
+<div class="platform-layout">
+  <aside id="platform-sidebar" class="platform-sidebar"></aside>
+  <div id="sidebar-overlay" class="p-sidebar-overlay"></div>
+  <div class="platform-main">
+    <header id="platform-header" class="platform-header"></header>
+    <main id="page-content" class="platform-content">
+
+      <!-- Toolbar -->
+      <div class="p-card p-4 mb-6 flex flex-wrap gap-3 items-center">
+        <div class="p-search-wrapper flex-1 min-w-[200px]">
+          <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+          <input id="search" class="p-search" placeholder="Buscar por nombre, slug, email..." oninput="debounce()"/>
+        </div>
+        <select id="filter-status" class="p-select w-36" onchange="loadTenants()">
+          <option value="">Todos</option>
+          <option value="active">Activos</option>
+          <option value="trial">En trial</option>
+          <option value="suspended">Suspendidos</option>
+        </select>
+        <select id="filter-plan" class="p-select w-36" onchange="loadTenants()">
+          <option value="">Todos los planes</option>
+          <option value="starter">Starter</option>
+          <option value="professional">Professional</option>
+          <option value="enterprise">Enterprise</option>
+        </select>
+        <a href="new-tenant.html" class="p-btn p-btn-primary whitespace-nowrap">+ Nueva Institución</a>
+      </div>
+
+      <!-- Stats chips -->
+      <div id="tenant-chips" class="flex flex-wrap gap-2 mb-5"></div>
+
+      <!-- Table -->
+      <div class="p-table-wrapper">
+        <div class="p-5 border-b flex items-center justify-between" style="border-color:var(--p-border)">
+          <h2 class="font-display font-700 text-base text-white">Todas las Instituciones</h2>
+          <span id="tenant-count" class="text-sm text-gray-500"></span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="p-table">
+            <thead><tr>
+              <th>Institución</th>
+              <th>Plan</th>
+              <th>Estado</th>
+              <th class="text-center">Alumnos</th>
+              <th class="text-center">Profesores</th>
+              <th>Registrada</th>
+              <th>Vence</th>
+              <th>Acciones</th>
+            </tr></thead>
+            <tbody id="tenants-tbody">
+              <tr><td colspan="8" class="text-center py-12 text-gray-500"><div class="inline-block w-6 h-6 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin mb-2"></div><br/>Cargando...</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div id="pagination" class="p-4 border-t flex items-center justify-between flex-wrap gap-3" style="border-color:var(--p-border)">
+          <span id="page-info" class="text-sm text-gray-500"></span>
+          <div class="flex gap-2" id="page-btns"></div>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<!-- Suspend/Activate modal -->
+<div id="action-modal" class="p-modal-overlay">
+  <div class="p-modal-box p-6 max-w-sm">
+    <div class="text-center">
+      <div id="action-icon" class="w-14 h-14 rounded-full flex items-center justify-center mx-auto mb-4 text-3xl"></div>
+      <h3 id="action-title" class="font-display font-700 text-lg text-white mb-2"></h3>
+      <p id="action-msg" class="text-sm text-gray-400 mb-4"></p>
+      <div class="form-group mb-4 text-left">
+        <label class="p-label">Razón (opcional)</label>
+        <input id="action-reason" class="p-input" placeholder="Ej: Pago vencido, violación de términos..."/>
+      </div>
+      <div class="flex gap-3">
+        <button onclick="closeActionModal()" class="p-btn p-btn-secondary flex-1">Cancelar</button>
+        <button id="action-confirm-btn" class="p-btn flex-1"></button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="toast-container"></div>
+<script src="../assets/js/platform.js"></script>
+<script>
+let page = 1, totalPages = 1;
+let debounceTimer;
+function debounce() { clearTimeout(debounceTimer); debounceTimer = setTimeout(loadTenants, 350); }
+
+(async () => {
+  await PlatformShell.init('Instituciones', 'tenants');
+  await loadTenants();
+})();
+
+async function loadTenants() {
+  const tbody = document.getElementById('tenants-tbody');
+  tbody.innerHTML = '<tr><td colspan="8" class="text-center py-10 text-gray-500"><div class="inline-block w-5 h-5 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin"></div></td></tr>';
+
+  const params = { page, limit: 20 };
+  const s = document.getElementById('search').value.trim();
+  const st = document.getElementById('filter-status').value;
+  const pl = document.getElementById('filter-plan').value;
+  if (s) params.search = s;
+  if (st) params.status = st;
+  if (pl) params.plan = pl;
+
+  const res = await PlatformAPI.get('/platform/tenants', params);
+  if (!res?.ok) { PToast.error('Error al cargar instituciones.'); return; }
+
+  const { data: tenants, total } = res.data;
+  totalPages = Math.ceil(total / 20);
+  document.getElementById('tenant-count').textContent = `${total} instituciones`;
+  document.getElementById('page-info').textContent = `Página ${page} de ${totalPages} · ${total} total`;
+  document.getElementById('page-btns').innerHTML = `
+    <button onclick="changePage(-1)" ${page<=1?'disabled':''} class="p-btn p-btn-secondary text-xs py-1.5 disabled:opacity-40">← Ant.</button>
+    <button onclick="changePage(1)" ${page>=totalPages?'disabled':''} class="p-btn p-btn-secondary text-xs py-1.5 disabled:opacity-40">Sig. →</button>`;
+
+  // Status chips
+  const statusCounts = {};
+  tenants.forEach(t => statusCounts[t.status] = (statusCounts[t.status]||0)+1);
+  document.getElementById('tenant-chips').innerHTML = Object.entries(statusCounts).map(([s,c]) =>
+    `<span class="p-badge p-badge-${s}">${s}: ${c}</span>`
+  ).join('');
+
+  if (!tenants.length) {
+    tbody.innerHTML = '<tr><td colspan="8" class="text-center py-10 text-gray-500">No se encontraron instituciones.</td></tr>';
+    return;
+  }
+
+  tbody.innerHTML = tenants.map(t => {
+    const logo = t.logo ? `<img src="${t.logo}" class="w-full h-full object-cover"/>` : `<span class="font-700 text-sm">${(t.school_name||t.name)[0]}</span>`;
+    const created = new Date(t.created_at).toLocaleDateString('es-MX', {day:'2-digit',month:'short',year:'numeric'});
+    const expiry = t.subscription_ends_at ? new Date(t.subscription_ends_at).toLocaleDateString('es-MX',{day:'2-digit',month:'short',year:'numeric'}) : t.trial_ends_at ? `Trial: ${new Date(t.trial_ends_at).toLocaleDateString('es-MX',{day:'2-digit',month:'short'})}` : '—';
+    const isExpiringSoon = t.subscription_ends_at && new Date(t.subscription_ends_at) < new Date(Date.now()+30*24*60*60*1000);
+    return `<tr>
+      <td>
+        <div class="flex items-center gap-3">
+          <div class="tenant-logo">${logo}</div>
+          <div>
+            <p class="font-600 text-sm text-white">${t.school_name||t.name}</p>
+            <p class="text-xs text-gray-500">${t.slug} · ${t.owner_email}</p>
+          </div>
+        </div>
+      </td>
+      <td><span class="p-badge p-badge-${t.plan}">${t.plan}</span></td>
+      <td><span class="p-badge p-badge-${t.status}">${t.status}</span></td>
+      <td class="text-center"><span class="text-sm font-600 text-white">${t.students}</span><span class="text-xs text-gray-500">/${t.max_students}</span></td>
+      <td class="text-center"><span class="text-sm font-600 text-white">${t.teachers}</span></td>
+      <td class="text-xs text-gray-400">${created}</td>
+      <td class="text-xs ${isExpiringSoon?'text-amber-400 font-600':'text-gray-400'}">${expiry}${isExpiringSoon?' ⚠️':''}</td>
+      <td>
+        <div class="flex gap-1.5 flex-wrap">
+          <button onclick="window.location.href='tenant-detail.html?id=${t.id}'" class="p-btn p-btn-secondary text-xs py-1 px-2.5">Ver</button>
+          <button onclick="impersonate('${t.id}','${t.name}')" class="p-btn p-btn-primary text-xs py-1 px-2.5">🔑 Acceder</button>
+          ${t.status==='active'||t.status==='trial' ? `<button onclick="openActionModal('${t.id}','${t.name}','suspend')" class="p-btn p-btn-danger text-xs py-1 px-2.5">Suspender</button>` : ''}
+          ${t.status==='suspended' ? `<button onclick="openActionModal('${t.id}','${t.name}','activate')" class="p-btn p-btn-success text-xs py-1 px-2.5">Activar</button>` : ''}
+        </div>
+      </td>
+    </tr>`;
+  }).join('');
+
+  anime({ targets:'#tenants-tbody tr', opacity:[0,1], translateX:[-8,0], delay:anime.stagger(30), duration:250 });
+}
+
+function changePage(dir) { page = Math.max(1, Math.min(totalPages, page+dir)); loadTenants(); }
+
+async function impersonate(id, name) {
+  const res = await PlatformAPI.post(`/platform/tenants/${id}/impersonate`);
+  if (!res?.ok) { PToast.error(res?.data?.message||'Error al acceder.'); return; }
+  const { accessToken, user } = res.data.data;
+  // Store tenant session and redirect to tenant app
+  localStorage.setItem('univex_token', accessToken);
+  localStorage.setItem('univex_user', JSON.stringify({ id:user.id, username:user.username, role:user.role, firstName:user.first_name||user.firstName, lastName:user.last_name||user.lastName, avatar:user.avatar, tenant_id:user.tenant_id, tenant_name:user.tenant_name, tenant_slug:user.tenant_slug }));
+  PToast.success(`Accediendo a ${name}...`);
+  setTimeout(() => window.location.href = '/?tenant='+user.tenant_slug+'&impersonating=1', 800);
+}
+
+let pendingAction = null;
+function openActionModal(id, name, action) {
+  pendingAction = { id, name, action };
+  const modal = document.getElementById('action-modal');
+  document.getElementById('action-icon').textContent = action==='suspend'?'🚫':'✅';
+  document.getElementById('action-title').textContent = action==='suspend'?`¿Suspender "${name}"?`:`¿Reactivar "${name}"?`;
+  document.getElementById('action-msg').textContent = action==='suspend'?'Los usuarios no podrán iniciar sesión hasta que sea reactivada.':'La institución recuperará acceso completo al sistema.';
+  const btn = document.getElementById('action-confirm-btn');
+  btn.textContent = action==='suspend'?'Suspender':'Activar';
+  btn.className = `p-btn flex-1 ${action==='suspend'?'p-btn-danger':'p-btn-success'}`;
+  btn.onclick = confirmAction;
+  document.getElementById('action-reason').value = '';
+  modal.classList.add('open');
+}
+function closeActionModal() { document.getElementById('action-modal').classList.remove('open'); pendingAction=null; }
+async function confirmAction() {
+  if (!pendingAction) return;
+  const { id, action } = pendingAction;
+  const reason = document.getElementById('action-reason').value;
+  const res = await PlatformAPI.patch(`/platform/tenants/${id}/${action}`, { reason });
+  if (res?.ok) { PToast.success(`Institución ${action==='suspend'?'suspendida':'activada'}.`); closeActionModal(); loadTenants(); }
+  else PToast.error(res?.data?.message||'Error.');
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="auto">
+<head>
+  <meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Mi Conducta — UniVex</title>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet"/>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/animejs/3.2.1/anime.min.js"></script>
+  <link rel="stylesheet" href="../assets/css/main.css"/>
+  <script>tailwind.config={darkMode:'class',theme:{extend:{fontFamily:{display:['Syne','sans-serif'],body:['DM Sans','sans-serif']}}}}</script>
+</head>
+<body class="font-body bg-[var(--bg-base)] text-[var(--text-primary)]">
+<div class="dashboard-layout">
+  <aside id="app-sidebar" class="sidebar"></aside>
+  <div id="sidebar-overlay" class="sidebar-overlay"></div>
+  <div class="main-content">
+    <header id="app-header" class="top-header"></header>
+    <main id="page-content" class="page-content">
+
+      <!-- Summary chips -->
+      <div id="conduct-summary" class="flex flex-wrap gap-3 mb-6"></div>
+
+      <!-- Conduct list -->
+      <div id="conduct-list" class="space-y-3">
+        <div class="glass-card rounded-2xl p-5 animate-pulse h-20"></div>
+        <div class="glass-card rounded-2xl p-5 animate-pulse h-20"></div>
+      </div>
+    </main>
+  </div>
+</div>
+<div id="toast-container"></div>
+<script src="../assets/js/theme.js"></script>
+<script src="../assets/js/api.js"></script>
+<script src="../assets/js/dashboard-shell.js"></script>
+<script>
+(async () => {
+  const ctx = await DashboardShell.init('Mis Reportes de Conducta', 'my-conduct');
+  if (!ctx) return;
+
+  const res = await API.get('/conduct');
+  if (!res?.ok) { Toast.error('Error al cargar reportes.'); return; }
+  const reports = res.data.data || [];
+
+  // Summary chips
+  const counts = { warning:0, suspension:0, expulsion:0, commendation:0, note:0 };
+  reports.forEach(r => { counts[r.type] = (counts[r.type]||0)+1; });
+  const sumEl = document.getElementById('conduct-summary');
+  const typeConfig = {
+    warning:['⚠️','badge-warning','Advertencias'], suspension:['🚫','badge-danger','Suspensiones'],
+    expulsion:['❌','badge-danger','Expulsiones'], commendation:['🏆','badge-success','Reconocimientos'], note:['📝','badge-info','Notas'],
+  };
+  sumEl.innerHTML = Object.entries(counts).filter(([,c])=>c>0).map(([t,c])=>{
+    const [icon,cls,label]=typeConfig[t];
+    return `<span class="badge ${cls} text-sm px-4 py-1.5">${icon} ${c} ${label}</span>`;
+  }).join('');
+
+  const list = document.getElementById('conduct-list');
+  if (!reports.length) {
+    list.innerHTML = '<div class="text-center py-16"><p class="text-5xl mb-3">🎉</p><p class="text-[var(--text-tertiary)]">Sin reportes de conducta registrados.</p></div>';
+    return;
+  }
+
+  list.innerHTML = reports.map(r => {
+    const [icon,cls,label] = typeConfig[r.type] || ['📋','badge-info',r.type];
+    const sevColor = { low:'text-green-400', medium:'text-amber-400', high:'text-red-400', critical:'text-red-500' }[r.severity]||'text-[var(--text-secondary)]';
+    const statusBadge = r.status==='resolved' ? 'badge-success' : 'badge-warning';
+    return `
+    <div class="glass-card rounded-2xl p-5 hover:shadow-md transition-all">
+      <div class="flex items-start gap-4">
+        <span class="text-3xl flex-shrink-0 mt-0.5">${icon}</span>
+        <div class="flex-1 min-w-0">
+          <div class="flex flex-wrap items-center gap-2 mb-2">
+            <span class="badge ${cls}">${label}</span>
+            <span class="badge ${statusBadge} text-[10px]">${r.status}</span>
+            <span class="text-xs ${sevColor} font-600">● ${r.severity}</span>
+            <span class="text-xs text-[var(--text-tertiary)] ml-auto">📅 ${r.date}</span>
+          </div>
+          <p class="text-sm text-[var(--text-primary)] leading-relaxed">${r.description}</p>
+          ${r.actions_taken ? `<p class="text-xs text-[var(--text-tertiary)] mt-2 italic border-l-2 border-[var(--border-color)] pl-2">Acciones: ${r.actions_taken}</p>` : ''}
+          <p class="text-xs text-[var(--text-tertiary)] mt-2">Reportado por: <span class="font-600">${r.reported_by_name||'—'}</span></p>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+
+  anime({ targets:'#conduct-list > div', opacity:[0,1], translateY:[8,0], delay:anime.stagger(70), duration:350, easing:'easeOutQuad' });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="auto">
+<head>
+  <meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>UniVex Platform — Admin</title>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet"/>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/animejs/3.2.1/anime.min.js"></script>
+  <link rel="stylesheet" href="../assets/css/main.css"/>
+  <script>tailwind.config={darkMode:'class',theme:{extend:{fontFamily:{display:['Syne','sans-serif'],body:['DM Sans','sans-serif']}}}}</script>
+  <style>
+    :root { --color-primary:#6366f1; --color-secondary:#8b5cf6; --color-accent:#f59e0b; --bg-base:#030712; }
+    .dark { --bg-base:#030712; }
+    body { background: var(--bg-base); }
+    .platform-glow { box-shadow: 0 0 60px rgba(99,102,241,0.3), 0 0 120px rgba(139,92,246,0.1); }
+  </style>
+</head>
+<body class="font-body min-h-screen overflow-hidden bg-[#030712] text-white">
+  <canvas id="bg-canvas" class="fixed inset-0 w-full h-full z-0"></canvas>
+  <div class="fixed inset-0 z-[1] bg-gradient-to-br from-[#030712]/98 via-[#030712]/85 to-transparent pointer-events-none"></div>
+
+  <div class="relative z-10 min-h-screen flex items-center justify-center p-4">
+    <div class="w-full max-w-md">
+      <!-- Brand -->
+      <div id="brand" class="text-center mb-8 opacity-0">
+        <div class="inline-flex items-center justify-center w-20 h-20 rounded-2xl mb-4 platform-glow" style="background:linear-gradient(135deg,#6366f1,#8b5cf6)">
+          <svg class="w-10 h-10 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/>
+          </svg>
+        </div>
+        <h1 class="font-display text-3xl font-800 tracking-tight text-white">UniVex Platform</h1>
+        <p class="text-indigo-300 text-sm mt-1">Panel de Control Global · God Mode</p>
+      </div>
+
+      <!-- Login card -->
+      <div id="card" class="opacity-0 rounded-2xl p-8 border border-indigo-500/20" style="background:rgba(15,15,30,0.85);backdrop-filter:blur(20px)">
+        <div class="flex items-center gap-2 mb-6 px-3 py-2 rounded-xl bg-amber-500/10 border border-amber-500/20">
+          <svg class="w-4 h-4 text-amber-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+          <p class="text-xs text-amber-300 font-600">Acceso restringido — Solo administradores de plataforma</p>
+        </div>
+
+        <div id="error-box" class="hidden mb-4 p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 text-sm flex items-center gap-2">
+          <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/></svg>
+          <span id="error-msg"></span>
+        </div>
+
+        <form id="login-form">
+          <div class="mb-4">
+            <label class="block text-xs font-600 text-indigo-300 uppercase tracking-wider mb-2">Usuario o Email</label>
+            <div class="relative">
+              <div class="absolute left-3 top-1/2 -translate-y-1/2 text-indigo-400">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
+              </div>
+              <input id="username" type="text" placeholder="platform" autocomplete="username"
+                class="w-full pl-10 pr-4 py-3 rounded-xl text-sm text-white placeholder-gray-500 outline-none transition-all"
+                style="background:rgba(99,102,241,0.08);border:1.5px solid rgba(99,102,241,0.2);"
+                onfocus="this.style.borderColor='rgba(99,102,241,0.6)'"
+                onblur="this.style.borderColor='rgba(99,102,241,0.2)'" required/>
+            </div>
+          </div>
+          <div class="mb-6">
+            <label class="block text-xs font-600 text-indigo-300 uppercase tracking-wider mb-2">Contraseña</label>
+            <div class="relative">
+              <div class="absolute left-3 top-1/2 -translate-y-1/2 text-indigo-400">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+              </div>
+              <input id="password" type="password" placeholder="••••••••••" autocomplete="current-password"
+                class="w-full pl-10 pr-4 py-3 rounded-xl text-sm text-white placeholder-gray-500 outline-none transition-all"
+                style="background:rgba(99,102,241,0.08);border:1.5px solid rgba(99,102,241,0.2);"
+                onfocus="this.style.borderColor='rgba(99,102,241,0.6)'"
+                onblur="this.style.borderColor='rgba(99,102,241,0.2)'" required/>
+            </div>
+          </div>
+          <button type="submit" id="login-btn"
+            class="w-full py-3 rounded-xl font-display font-700 text-white relative overflow-hidden transition-all"
+            style="background:linear-gradient(135deg,#6366f1,#8b5cf6)">
+            <span id="btn-text">Acceder al Panel Global</span>
+            <div id="btn-spinner" class="hidden absolute inset-0 flex items-center justify-center">
+              <svg class="animate-spin w-5 h-5 text-white" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/></svg>
+            </div>
+          </button>
+        </form>
+
+        <div class="mt-5 pt-5 border-t border-indigo-500/10 text-center">
+          <p class="text-xs text-gray-500 mb-2">Demo — Credenciales de plataforma</p>
+          <button onclick="document.getElementById('username').value='platform';document.getElementById('password').value='SuperAdmin@2024!'"
+            class="text-xs px-4 py-2 rounded-lg text-indigo-300 hover:text-white transition-colors"
+            style="background:rgba(99,102,241,0.1);border:1px solid rgba(99,102,241,0.2)">
+            platform / SuperAdmin@2024!
+          </button>
+        </div>
+      </div>
+
+      <p class="text-center text-xs text-gray-600 mt-4">
+        <a href="/" class="hover:text-indigo-400 transition-colors">← Volver al portal de instituciones</a>
+      </p>
+    </div>
+  </div>
+
+  <script>
+  document.documentElement.classList.add('dark');
+
+  // Three.js background
+  (function(){
+    const canvas = document.getElementById('bg-canvas');
+    if (!canvas || typeof THREE === 'undefined') return;
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(60, window.innerWidth/window.innerHeight, 0.1, 200);
+    camera.position.z = 50;
+    const geo = new THREE.BufferGeometry();
+    const count = 150;
+    const pos = new Float32Array(count*3);
+    const col = new Float32Array(count*3);
+    const palette = [new THREE.Color('#6366f1'), new THREE.Color('#8b5cf6'), new THREE.Color('#a78bfa')];
+    for (let i=0;i<count;i++){
+      pos[i*3]=(Math.random()-.5)*120; pos[i*3+1]=(Math.random()-.5)*120; pos[i*3+2]=(Math.random()-.5)*80;
+      const c=palette[Math.floor(Math.random()*palette.length)]; col[i*3]=c.r; col[i*3+1]=c.g; col[i*3+2]=c.b;
+    }
+    geo.setAttribute('position',new THREE.BufferAttribute(pos,3));
+    geo.setAttribute('color',new THREE.BufferAttribute(col,3));
+    const mat = new THREE.PointsMaterial({ size:1.2, vertexColors:true, transparent:true, opacity:0.6, sizeAttenuation:true });
+    const pts = new THREE.Points(geo, mat);
+    scene.add(pts);
+    const icoGeo = new THREE.IcosahedronGeometry(18,1);
+    const icoMat = new THREE.MeshBasicMaterial({ color:0x6366f1, wireframe:true, transparent:true, opacity:0.04 });
+    const ico = new THREE.Mesh(icoGeo, icoMat);
+    scene.add(ico);
+    const mouse = {x:0,y:0};
+    document.addEventListener('mousemove',e=>{ mouse.x=(e.clientX/window.innerWidth-.5)*2; mouse.y=-(e.clientY/window.innerHeight-.5)*2; });
+    (function animate(){ requestAnimationFrame(animate); pts.rotation.y+=.0004; pts.rotation.x+=.0002; ico.rotation.y+=.002; ico.rotation.x+=.001; camera.position.x+=(mouse.x*2-camera.position.x)*.02; camera.position.y+=(mouse.y*1.5-camera.position.y)*.02; camera.lookAt(scene.position); renderer.render(scene,camera); })();
+    window.addEventListener('resize',()=>{ camera.aspect=window.innerWidth/window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth,window.innerHeight); });
+  })();
+
+  // Entrance animations
+  anime.timeline({ easing:'easeOutExpo' })
+    .add({ targets:'#brand', opacity:[0,1], translateY:[-20,0], duration:700 })
+    .add({ targets:'#card',  opacity:[0,1], translateY:[16,0],  duration:600 }, '-=300');
+
+  // Login
+  const PlatformAPI = {
+    async login(username, password) {
+      const res = await fetch('/api/auth/platform/login', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ username, password }) });
+      return res.json();
+    }
+  };
+
+  document.getElementById('login-form').addEventListener('submit', async e => {
+    e.preventDefault();
+    const username = document.getElementById('username').value.trim();
+    const password = document.getElementById('password').value;
+    const errorBox = document.getElementById('error-box');
+    const btn = document.getElementById('login-btn');
+    errorBox.classList.add('hidden');
+    btn.disabled = true;
+    document.getElementById('btn-text').classList.add('hidden');
+    document.getElementById('btn-spinner').classList.remove('hidden');
+
+    const data = await PlatformAPI.login(username, password);
+    btn.disabled = false;
+    document.getElementById('btn-text').classList.remove('hidden');
+    document.getElementById('btn-spinner').classList.add('hidden');
+
+    if (data.success && data.data?.accessToken) {
+      localStorage.setItem('platform_token', data.data.accessToken);
+      localStorage.setItem('platform_admin', JSON.stringify(data.data.admin));
+      anime({ targets:'#card', scale:[1,1.02,1], duration:300, complete: () => {
+        anime({ targets:['#card','#brand'], opacity:0, translateY:-20, duration:400, complete: () => window.location.href = '/platform/pages/dashboard.html' });
+      }});
+    } else {
+      document.getElementById('error-msg').textContent = data.message || 'Error al iniciar sesión.';
+      errorBox.classList.remove('hidden');
+      anime({ targets:'#card', translateX:[-8,8,-6,6,-4,4,0], duration:500, easing:'easeInOutQuad' });
+    }
+  });
+  </script>
+</body>
+</html>

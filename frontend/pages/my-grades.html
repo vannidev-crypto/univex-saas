@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="auto">
+<head>
+  <meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Mis Calificaciones — UniVex</title>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet"/>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/animejs/3.2.1/anime.min.js"></script>
+  <link rel="stylesheet" href="../assets/css/main.css"/>
+  <script>tailwind.config={darkMode:'class',theme:{extend:{fontFamily:{display:['Syne','sans-serif'],body:['DM Sans','sans-serif']}}}}</script>
+</head>
+<body class="font-body bg-[var(--bg-base)] text-[var(--text-primary)]">
+<div class="dashboard-layout">
+  <aside id="app-sidebar" class="sidebar"></aside>
+  <div id="sidebar-overlay" class="sidebar-overlay"></div>
+  <div class="main-content">
+    <header id="app-header" class="top-header"></header>
+    <main id="page-content" class="page-content">
+
+      <!-- Average banner -->
+      <div id="avg-banner" class="glass-card rounded-2xl p-5 mb-6 flex items-center gap-5 hidden">
+        <div class="w-16 h-16 rounded-2xl bg-gradient-to-br from-[var(--color-primary)] to-[var(--color-secondary)] flex items-center justify-center flex-shrink-0">
+          <span class="font-display font-800 text-2xl text-white" id="banner-avg">—</span>
+        </div>
+        <div>
+          <h3 class="font-display font-700 text-lg text-[var(--text-primary)]">Promedio General</h3>
+          <p id="banner-sub" class="text-sm text-[var(--text-secondary)]">—</p>
+        </div>
+        <div id="banner-badge" class="ml-auto hidden sm:block"></div>
+      </div>
+
+      <!-- Cards per subject -->
+      <div id="grades-content" class="space-y-4">
+        <div class="glass-card rounded-2xl p-5 animate-pulse h-32"></div>
+        <div class="glass-card rounded-2xl p-5 animate-pulse h-32"></div>
+        <div class="glass-card rounded-2xl p-5 animate-pulse h-32"></div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<div id="toast-container"></div>
+<script src="../assets/js/theme.js"></script>
+<script src="../assets/js/api.js"></script>
+<script src="../assets/js/dashboard-shell.js"></script>
+<script>
+(async () => {
+  const ctx = await DashboardShell.init('Mis Calificaciones', 'my-grades');
+  if (!ctx) return;
+
+  const res = await API.get('/grades');
+  if (!res?.ok) { Toast.error('Error al cargar calificaciones.'); return; }
+  const grades = res.data.data || [];
+
+  // Group by subject
+  const subjects = {};
+  grades.forEach(g => {
+    const key = g.subject_name;
+    if (!subjects[key]) subjects[key] = { name:g.subject_name, code:g.subject_code, partials:{}, final:null, teacher:g.teacher_name };
+    subjects[key].partials[g.partial] = g.score;
+    if (g.final_score !== null) subjects[key].final = g.final_score;
+  });
+
+  const data = Object.values(subjects);
+  const finals = data.filter(s => s.final !== null);
+  const avg = finals.length ? (finals.reduce((sum,s)=>sum+s.final,0)/finals.length) : null;
+
+  if (avg !== null) {
+    document.getElementById('avg-banner').classList.remove('hidden');
+    document.getElementById('banner-avg').textContent = avg.toFixed(1);
+    const passedCount = finals.filter(s=>s.final>=6).length;
+    const failedCount = finals.filter(s=>s.final<6).length;
+    document.getElementById('banner-sub').textContent = `${passedCount} aprobadas · ${failedCount} reprobadas · ${data.length} materias`;
+
+    const banner = document.getElementById('banner-badge');
+    if (avg >= 9) {
+      banner.innerHTML = '<span class="badge badge-success text-sm px-4 py-1.5">🏆 Excelencia Académica</span>';
+      banner.classList.remove('hidden');
+    } else if (avg >= 8) {
+      banner.innerHTML = '<span class="badge badge-info text-sm px-4 py-1.5">⭐ Muy Buen Desempeño</span>';
+      banner.classList.remove('hidden');
+    }
+  }
+
+  const cont = document.getElementById('grades-content');
+  if (!data.length) {
+    cont.innerHTML = '<div class="text-center py-16 text-[var(--text-tertiary)]"><p class="text-5xl mb-3">📚</p><p>Aún no tienes calificaciones registradas.</p></div>';
+    return;
+  }
+
+  cont.innerHTML = data.map(s => {
+    const hasAll4 = Object.keys(s.partials).length === 4;
+    const fc = s.final >= 9 ? 'grade-excellent' : s.final >= 7 ? 'grade-good' : s.final >= 6 ? 'grade-regular' : s.final !== null ? 'grade-fail' : 'text-[var(--text-tertiary)]';
+    const status = s.final !== null ? (s.final >= 6 ? ['badge-success','Aprobada'] : ['badge-danger','Reprobada']) : ['badge-warning','En curso'];
+    const barW = s.final !== null ? Math.min(100,(s.final/10)*100) : 0;
+    const barColor = s.final >= 7 ? 'from-green-400 to-green-600' : s.final >= 6 ? 'from-blue-400 to-blue-600' : s.final !== null ? 'from-red-400 to-red-600' : 'from-[var(--color-primary)] to-[var(--color-secondary)]';
+
+    return `
+      <div class="glass-card rounded-2xl p-5 hover:shadow-lg transition-all duration-200">
+        <div class="flex items-start justify-between gap-3 mb-4">
+          <div>
+            <h4 class="font-display font-700 text-base text-[var(--text-primary)]">${s.name}</h4>
+            <p class="text-xs text-[var(--text-tertiary)] mt-0.5">${s.code} · Prof. ${s.teacher||'—'}</p>
+          </div>
+          <div class="flex items-center gap-3 flex-shrink-0">
+            <span class="badge ${status[0]}">${status[1]}</span>
+            <span class="font-display font-800 text-3xl ${fc}">${s.final ?? '—'}</span>
+          </div>
+        </div>
+
+        <!-- Partials -->
+        <div class="grid grid-cols-4 gap-2 mb-4">
+          ${[1,2,3,4].map(p => {
+            const score = s.partials[p];
+            const hasScore = score !== undefined;
+            const pColor = hasScore ? (score >= 7 ? 'text-green-400' : score >= 6 ? 'text-blue-400' : 'text-red-400') : 'text-[var(--text-tertiary)]';
+            return `
+              <div class="text-center p-2.5 rounded-xl bg-[var(--bg-hover)]">
+                <p class="text-[10px] text-[var(--text-tertiary)] mb-1 font-600 uppercase">${p}° Parcial</p>
+                <p class="font-display font-800 text-xl ${pColor}">${hasScore ? score : '—'}</p>
+              </div>`;
+          }).join('')}
+        </div>
+
+        <!-- Progress bar -->
+        <div class="flex items-center gap-3">
+          <div class="flex-1 progress-bar">
+            <div class="progress-fill bg-gradient-to-r ${barColor}" style="width:${barW}%"></div>
+          </div>
+          <span class="text-xs text-[var(--text-tertiary)] w-10 text-right">${barW.toFixed(0)}%</span>
+        </div>
+
+        ${s.final !== null && s.final < 6 ? `
+          <div class="mt-3 p-2.5 rounded-xl bg-red-500/10 border border-red-500/15 text-xs text-red-400">
+            ⚠️ Esta materia requiere examen extraordinario. Calificación mínima: 6.0
+          </div>` : ''}
+      </div>`;
+  }).join('');
+
+  anime({ targets:'#avg-banner', opacity:[0,1], translateY:[-10,0], duration:500, easing:'easeOutExpo' });
+  anime({ targets:'#grades-content > div', opacity:[0,1], translateY:[16,0], delay:anime.stagger(80), duration:400, easing:'easeOutQuad' });
+})();
+</script>
+</body>
+</html>

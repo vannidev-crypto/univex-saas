@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="auto">
+<head>
+  <meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Grupos — UniVex</title>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet"/>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/animejs/3.2.1/anime.min.js"></script>
+  <link rel="stylesheet" href="../assets/css/main.css"/>
+  <script>tailwind.config={darkMode:'class',theme:{extend:{fontFamily:{display:['Syne','sans-serif'],body:['DM Sans','sans-serif']}}}}</script>
+</head>
+<body class="font-body bg-[var(--bg-base)] text-[var(--text-primary)]">
+<div class="dashboard-layout">
+  <aside id="app-sidebar" class="sidebar"></aside>
+  <div id="sidebar-overlay" class="sidebar-overlay"></div>
+  <div class="main-content">
+    <header id="app-header" class="top-header"></header>
+    <main id="page-content" class="page-content">
+
+      <div class="flex flex-wrap gap-3 items-center mb-6">
+        <div class="flex-1">
+          <div class="search-input-wrapper min-w-[200px]">
+            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+            <input id="search" class="search-input" placeholder="Buscar grupo..." oninput="renderGroups()"/>
+          </div>
+        </div>
+        <button onclick="openGroupModal()" class="btn-primary px-5 py-2.5 rounded-xl text-sm whitespace-nowrap">+ Nuevo Grupo</button>
+      </div>
+
+      <div id="groups-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+    </main>
+  </div>
+</div>
+
+<!-- Modal: New Group -->
+<div id="group-modal" class="modal-overlay">
+  <div class="modal-box p-6">
+    <div class="flex items-center justify-between mb-5">
+      <h3 class="font-display font-700 text-lg">Nuevo Grupo</h3>
+      <button onclick="closeModal()" class="text-[var(--text-tertiary)] hover:text-[var(--text-primary)]">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <form id="group-form" class="space-y-4">
+      <div class="form-group">
+        <label class="form-label">Nombre del Grupo</label>
+        <input id="g-name" class="input-field w-full px-3 py-2.5 rounded-xl" placeholder="Ej: ISC-101-A" required/>
+      </div>
+      <div class="grid grid-cols-2 gap-4">
+        <div class="form-group">
+          <label class="form-label">Semestre</label>
+          <select id="g-semester" class="form-select"></select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Período</label>
+          <input id="g-period" class="input-field w-full px-3 py-2.5 rounded-xl" placeholder="2024-A"/>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Carrera</label>
+        <select id="g-career" class="form-select"></select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Año Escolar</label>
+        <input id="g-year" class="input-field w-full px-3 py-2.5 rounded-xl" placeholder="2024"/>
+      </div>
+      <div class="flex gap-3">
+        <button type="button" onclick="closeModal()" class="btn-secondary flex-1 py-2.5 rounded-xl text-sm">Cancelar</button>
+        <button type="submit" class="btn-primary flex-1 py-2.5 rounded-xl text-sm">Crear Grupo</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div id="toast-container"></div>
+<script src="../assets/js/theme.js"></script>
+<script src="../assets/js/api.js"></script>
+<script src="../assets/js/dashboard-shell.js"></script>
+<script>
+let allGroups = [], allCareers = [];
+
+function buildSemOpts(id) {
+  const sel = document.getElementById(id);
+  if (!sel) return;
+  sel.innerHTML = '';
+  for (let n = 1; n <= 10; n++) {
+    const o = document.createElement('option');
+    o.value = n;
+    o.textContent = n + '° Semestre';
+    sel.appendChild(o);
+  }
+}
+
+(async () => {
+  const ctx = await DashboardShell.init('Grupos', 'groups');
+  if (!ctx) return;
+
+  // Build semester options via JS (not template literals in HTML)
+  buildSemOpts('g-semester');
+
+  const [gRes, sRes] = await Promise.all([
+    API.get('/groups'),
+    API.get('/subjects', { semester: 1 }) // just to get careers via subjects
+  ]);
+
+  // Quick career fetch - we build from settings or use a hardcoded career for demo
+  allGroups = gRes?.data?.data || [];
+
+  renderGroups();
+  document.getElementById('g-period').value = '2024-A';
+  document.getElementById('g-year').value = '2024';
+
+  // Load career options (simplified - use groups career names)
+  const careerSel = document.getElementById('g-career');
+  const seen = new Set();
+  allGroups.forEach(g => {
+    if (g.career_id && !seen.has(g.career_id)) {
+      seen.add(g.career_id);
+      careerSel.innerHTML += `<option value="${g.career_id}">${g.career_name||g.career_id}</option>`;
+    }
+  });
+})();
+
+function renderGroups() {
+  const search = document.getElementById('search').value.toLowerCase();
+  const grid = document.getElementById('groups-grid');
+  const filtered = allGroups.filter(g =>
+    g.name.toLowerCase().includes(search) ||
+    (g.career_name||'').toLowerCase().includes(search)
+  );
+
+  if (!filtered.length) {
+    grid.innerHTML = '<div class="col-span-full text-center py-16 text-[var(--text-tertiary)]"><p class="text-4xl mb-3">📚</p><p>No se encontraron grupos.</p></div>';
+    return;
+  }
+
+  grid.innerHTML = filtered.map(g => `
+    <div class="glass-card rounded-2xl p-5 hover:shadow-lg hover:-translate-y-1 transition-all">
+      <div class="flex items-start justify-between mb-3">
+        <div class="w-12 h-12 rounded-xl bg-gradient-to-br from-[var(--color-primary)] to-[var(--color-secondary)] flex items-center justify-center">
+          <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+        </div>
+        <span class="badge badge-info text-xs">${g.student_count||0} alumnos</span>
+      </div>
+      <h4 class="font-display font-700 text-base text-[var(--text-primary)] mb-1">${g.name}</h4>
+      <p class="text-xs text-[var(--text-tertiary)] mb-3 truncate">${g.career_name||'—'}</p>
+      <div class="flex flex-wrap gap-2">
+        <span class="badge badge-purple text-[10px]">Sem. ${g.semester}</span>
+        <span class="badge badge-warning text-[10px]">${g.period}</span>
+        <span class="badge badge-success text-[10px]">${g.school_year}</span>
+      </div>
+    </div>
+  `).join('');
+
+  anime({ targets:'#groups-grid > div', opacity:[0,1], translateY:[12,0], delay:anime.stagger(60), duration:350, easing:'easeOutQuad' });
+}
+
+function openGroupModal() { document.getElementById('group-modal').classList.add('open'); }
+function closeModal() { document.getElementById('group-modal').classList.remove('open'); }
+
+document.getElementById('group-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const body = {
+    name: document.getElementById('g-name').value,
+    semester: document.getElementById('g-semester').value,
+    period: document.getElementById('g-period').value,
+    careerId: document.getElementById('g-career').value,
+    schoolYear: document.getElementById('g-year').value,
+  };
+  const res = await API.post('/groups', body);
+  if (res?.ok) {
+    Toast.success('Grupo creado.');
+    closeModal();
+    const gRes = await API.get('/groups');
+    allGroups = gRes?.data?.data || [];
+    renderGroups();
+  } else Toast.error(res?.data?.message || 'Error al crear grupo.');
+});
+</script>
+</body>
+</html>

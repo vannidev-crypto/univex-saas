@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+  <meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Admins Plataforma — UniVex Platform</title>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet"/>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/animejs/3.2.1/anime.min.js"></script>
+  <link rel="stylesheet" href="../assets/css/platform.css"/>
+  <script>tailwind.config={darkMode:'class',theme:{extend:{fontFamily:{display:['Syne','sans-serif'],body:['DM Sans','sans-serif']}}}}</script>
+</head>
+<body class="font-body">
+<div class="platform-layout">
+  <aside id="platform-sidebar" class="platform-sidebar"></aside>
+  <div id="sidebar-overlay" class="p-sidebar-overlay"></div>
+  <div class="platform-main">
+    <header id="platform-header" class="platform-header"></header>
+    <main id="page-content" class="platform-content">
+
+      <div class="flex justify-between items-center mb-6">
+        <div>
+          <h2 class="font-display font-700 text-lg text-white">Administradores de Plataforma</h2>
+          <p class="text-sm text-gray-400 mt-0.5">Usuarios con acceso God-Mode al panel de control</p>
+        </div>
+        <button onclick="openModal()" class="p-btn p-btn-primary">+ Nuevo Admin</button>
+      </div>
+
+      <div id="admins-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div class="p-card p-5 animate-pulse h-32"></div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<div id="admin-modal" class="p-modal-overlay">
+  <div class="p-modal-box p-6">
+    <div class="flex items-center justify-between mb-5">
+      <h3 class="font-display font-700 text-lg text-white">Nuevo Admin de Plataforma</h3>
+      <button onclick="closeModal()" class="text-gray-500 hover:text-white">✕</button>
+    </div>
+    <div class="mb-4 p-3 rounded-xl text-sm text-amber-300 flex items-start gap-2" style="background:rgba(245,158,11,0.1);border:1px solid rgba(245,158,11,0.2)">
+      <span class="text-base flex-shrink-0">⚠️</span>
+      <span>Este usuario tendrá acceso completo a TODAS las instituciones y datos de la plataforma. Otorga este acceso solo a personas de máxima confianza.</span>
+    </div>
+    <form id="admin-form" class="space-y-4">
+      <div class="grid grid-cols-2 gap-4">
+        <div><label class="p-label">Nombre(s)</label><input id="m-fn" class="p-input" required/></div>
+        <div><label class="p-label">Apellido(s)</label><input id="m-ln" class="p-input" required/></div>
+      </div>
+      <div><label class="p-label">Usuario</label><input id="m-un" class="p-input" placeholder="admin2" required/></div>
+      <div><label class="p-label">Email</label><input id="m-em" type="email" class="p-input" required/></div>
+      <div>
+        <label class="p-label">Contraseña</label>
+        <input id="m-pw" type="password" class="p-input" placeholder="Mín. 12 chars recomendado" required/>
+      </div>
+      <div id="form-error" class="hidden text-sm text-red-400 p-2 rounded-lg" style="background:rgba(239,68,68,0.1)"></div>
+      <div class="flex gap-3">
+        <button type="button" onclick="closeModal()" class="p-btn p-btn-secondary flex-1">Cancelar</button>
+        <button type="submit" class="p-btn p-btn-primary flex-1">Crear Admin</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div id="toast-container"></div>
+<script src="../assets/js/platform.js"></script>
+<script>
+(async () => {
+  await PlatformShell.init('Admins Plataforma', 'admins');
+  await loadAdmins();
+})();
+
+async function loadAdmins() {
+  const res = await PlatformAPI.get('/platform/admins');
+  if (!res?.ok) { PToast.error('Error al cargar.'); return; }
+  const admins = res.data.data || [];
+  const grid = document.getElementById('admins-grid');
+
+  grid.innerHTML = admins.map(a => {
+    const initials = `${(a.first_name||'P')[0]}${(a.last_name||'A')[0]}`.toUpperCase();
+    const lastLogin = a.last_login ? new Date(a.last_login).toLocaleString('es-MX') : 'Nunca';
+    return `
+      <div class="p-card p-5 hover:border-indigo-500/30 transition-all" style="border-color:var(--p-border)">
+        <div class="flex items-start gap-3 mb-4">
+          <div class="w-12 h-12 rounded-xl flex items-center justify-center font-display font-800 text-white text-base flex-shrink-0" style="background:linear-gradient(135deg,#6366f1,#8b5cf6)">${initials}</div>
+          <div class="flex-1 min-w-0">
+            <p class="font-display font-700 text-white truncate">${a.first_name} ${a.last_name}</p>
+            <p class="text-xs text-gray-400 truncate">@${a.username}</p>
+            <p class="text-xs text-indigo-400 truncate">${a.email}</p>
+          </div>
+          <span class="p-badge p-badge-active text-[10px]">God Mode</span>
+        </div>
+        <div class="pt-3 border-t text-xs text-gray-500" style="border-color:var(--p-border)">
+          <p>Último acceso: <span class="text-gray-300">${lastLogin}</span></p>
+          <p class="mt-1">Creado: <span class="text-gray-300">${new Date(a.created_at).toLocaleDateString('es-MX')}</span></p>
+        </div>
+      </div>`;
+  }).join('');
+
+  anime({ targets:'#admins-grid > div', opacity:[0,1], translateY:[12,0], delay:anime.stagger(80), duration:350 });
+}
+
+function openModal() { document.getElementById('admin-modal').classList.add('open'); }
+function closeModal() { document.getElementById('admin-modal').classList.remove('open'); document.getElementById('admin-form').reset(); document.getElementById('form-error').classList.add('hidden'); }
+
+document.getElementById('admin-form').addEventListener('submit', async e => {
+  e.preventDefault();
+  const errEl = document.getElementById('form-error');
+  errEl.classList.add('hidden');
+  const body = { username:document.getElementById('m-un').value, email:document.getElementById('m-em').value, password:document.getElementById('m-pw').value, firstName:document.getElementById('m-fn').value, lastName:document.getElementById('m-ln').value };
+  if (body.password.length < 8) { errEl.textContent='Contraseña mínimo 8 caracteres.'; errEl.classList.remove('hidden'); return; }
+  const res = await PlatformAPI.post('/platform/admins', body);
+  if (res?.ok) { PToast.success('Admin creado correctamente.'); closeModal(); loadAdmins(); }
+  else { errEl.textContent = res?.data?.message||'Error.'; errEl.classList.remove('hidden'); }
+});
+</script>
+</body>
+</html>

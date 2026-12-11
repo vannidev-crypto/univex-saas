@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="auto">
+<head>
+  <meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Mi Perfil — UniVex</title>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet"/>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/animejs/3.2.1/anime.min.js"></script>
+  <link rel="stylesheet" href="../assets/css/main.css"/>
+  <script>tailwind.config={darkMode:'class',theme:{extend:{fontFamily:{display:['Syne','sans-serif'],body:['DM Sans','sans-serif']}}}}</script>
+</head>
+<body class="font-body bg-[var(--bg-base)] text-[var(--text-primary)]">
+<div class="dashboard-layout">
+  <aside id="app-sidebar" class="sidebar"></aside>
+  <div id="sidebar-overlay" class="sidebar-overlay"></div>
+  <div class="main-content">
+    <header id="app-header" class="top-header"></header>
+    <main id="page-content" class="page-content">
+
+      <div id="profile-skeleton" class="space-y-6">
+        <div class="glass-card rounded-2xl p-6 animate-pulse h-40"></div>
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div class="glass-card rounded-2xl p-6 animate-pulse h-64"></div>
+          <div class="glass-card rounded-2xl p-6 animate-pulse h-64"></div>
+        </div>
+      </div>
+
+      <div id="profile-content" class="hidden space-y-6">
+
+        <!-- Hero card -->
+        <div class="glass-card rounded-2xl p-6">
+          <div class="flex flex-col sm:flex-row items-center sm:items-start gap-5">
+            <!-- Avatar with upload -->
+            <div class="relative flex-shrink-0">
+              <div id="avatar-wrapper" class="w-24 h-24 rounded-2xl bg-gradient-to-br from-[var(--color-primary)] to-[var(--color-secondary)] flex items-center justify-center text-white font-display font-800 text-3xl overflow-hidden shadow-xl">
+                <span id="avatar-initials"></span>
+                <img id="avatar-img" class="w-full h-full object-cover hidden" alt="Avatar"/>
+              </div>
+              <button onclick="document.getElementById('avatar-input').click()"
+                class="absolute -bottom-1 -right-1 w-7 h-7 rounded-full bg-[var(--color-primary)] flex items-center justify-center text-white hover:scale-110 transition-transform shadow-md">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+              </button>
+              <input id="avatar-input" type="file" accept="image/*" class="hidden" onchange="uploadAvatar(this)"/>
+            </div>
+            <!-- Info -->
+            <div class="flex-1 text-center sm:text-left">
+              <h2 id="p-fullname" class="font-display font-800 text-2xl text-[var(--text-primary)]"></h2>
+              <p id="p-username" class="text-[var(--text-secondary)] text-sm mt-0.5"></p>
+              <div id="p-badges" class="flex flex-wrap gap-2 mt-3 justify-center sm:justify-start"></div>
+            </div>
+            <!-- Stats -->
+            <div class="flex gap-6 sm:ml-auto text-center">
+              <div>
+                <div id="p-avg" class="font-display font-800 text-2xl grade-good">—</div>
+                <div class="text-xs text-[var(--text-secondary)]">Promedio</div>
+              </div>
+              <div>
+                <div id="p-att" class="font-display font-800 text-2xl text-[var(--color-primary-light)]">—</div>
+                <div class="text-xs text-[var(--text-secondary)]">Asistencia</div>
+              </div>
+              <div>
+                <div id="p-notif" class="font-display font-800 text-2xl text-amber-400">—</div>
+                <div class="text-xs text-[var(--text-secondary)]">Notif.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Grades & Attendance -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+
+          <!-- Grades -->
+          <div class="glass-card rounded-2xl p-6">
+            <h3 class="font-display font-700 text-base mb-4 flex items-center gap-2">
+              📊 <span>Mis Calificaciones</span>
+            </h3>
+            <div id="p-grades-list" class="space-y-3"></div>
+          </div>
+
+          <!-- Attendance per subject -->
+          <div class="glass-card rounded-2xl p-6">
+            <h3 class="font-display font-700 text-base mb-4 flex items-center gap-2">
+              📅 <span>Mis Asistencias</span>
+            </h3>
+            <div id="p-attendance-list" class="space-y-4"></div>
+          </div>
+        </div>
+
+        <!-- Conduct & Citations -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div class="glass-card rounded-2xl p-6">
+            <h3 class="font-display font-700 text-base mb-4 flex items-center gap-2">
+              🚩 <span>Reportes de Conducta</span>
+              <span id="conduct-badge" class="hidden"></span>
+            </h3>
+            <div id="p-conduct-list" class="space-y-2"></div>
+          </div>
+          <div class="glass-card rounded-2xl p-6">
+            <h3 class="font-display font-700 text-base mb-4 flex items-center gap-2">
+              📬 <span>Mis Citatorios</span>
+              <span id="citation-badge" class="hidden"></span>
+            </h3>
+            <div id="p-citation-list" class="space-y-2"></div>
+          </div>
+        </div>
+
+        <!-- Edit profile form -->
+        <div class="glass-card rounded-2xl p-6">
+          <h3 class="font-display font-700 text-base mb-5 flex items-center gap-2">
+            ✏️ <span>Editar Perfil</span>
+          </h3>
+          <form id="edit-profile-form" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div class="form-group">
+              <label class="form-label">Nombre(s)</label>
+              <input id="ep-firstName" class="input-field w-full px-3 py-2.5 rounded-xl"/>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Apellido(s)</label>
+              <input id="ep-lastName" class="input-field w-full px-3 py-2.5 rounded-xl"/>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Email</label>
+              <input id="ep-email" type="email" class="input-field w-full px-3 py-2.5 rounded-xl"/>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Teléfono</label>
+              <input id="ep-phone" class="input-field w-full px-3 py-2.5 rounded-xl"/>
+            </div>
+            <div class="form-group col-span-full">
+              <label class="form-label">Contraseña actual (para cambiar)</label>
+              <input id="ep-currentPwd" type="password" class="input-field w-full px-3 py-2.5 rounded-xl" placeholder="Solo si deseas cambiar contraseña"/>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Nueva Contraseña</label>
+              <input id="ep-newPwd" type="password" class="input-field w-full px-3 py-2.5 rounded-xl" placeholder="Opcional"/>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Confirmar Nueva Contraseña</label>
+              <input id="ep-confirmPwd" type="password" class="input-field w-full px-3 py-2.5 rounded-xl" placeholder="Opcional"/>
+            </div>
+            <div class="col-span-full flex gap-3">
+              <button type="submit" class="btn-primary flex-1 py-2.5 rounded-xl text-sm">Guardar Cambios</button>
+            </div>
+          </form>
+        </div>
+
+      </div>
+    </main>
+  </div>
+</div>
+
+<div id="toast-container"></div>
+<script src="../assets/js/theme.js"></script>
+<script src="../assets/js/api.js"></script>
+<script src="../assets/js/dashboard-shell.js"></script>
+<script>
+let myUser;
+
+(async () => {
+  const ctx = await DashboardShell.init('Mi Perfil', 'profile');
+  if (!ctx) return;
+  myUser = ctx.user;
+
+  await loadProfile();
+
+  document.getElementById('edit-profile-form').addEventListener('submit', saveProfile);
+})();
+
+async function loadProfile() {
+  const res = await API.get(`/students/${myUser.id}/profile`);
+  if (!res?.ok) { Toast.error('Error al cargar perfil.'); return; }
+
+  const { user: u, enrollment, grades, attendance, conducts, citations, notifications } = res.data.data;
+
+  document.getElementById('profile-skeleton').classList.add('hidden');
+  document.getElementById('profile-content').classList.remove('hidden');
+
+  // Avatar
+  const initials = `${(u.first_name||'?')[0]}${(u.last_name||'')[0]||''}`.toUpperCase();
+  document.getElementById('avatar-initials').textContent = initials;
+  if (u.avatar) {
+    document.getElementById('avatar-img').src = u.avatar;
+    document.getElementById('avatar-img').classList.remove('hidden');
+    document.getElementById('avatar-initials').classList.add('hidden');
+  }
+
+  document.getElementById('p-fullname').textContent = `${u.first_name} ${u.last_name}`;
+  document.getElementById('p-username').textContent = `@${u.username} · ${u.email}`;
+
+  const badges = document.getElementById('p-badges');
+  if (enrollment) {
+    badges.innerHTML = `
+      <span class="badge badge-info">${enrollment.group_name||'Sin grupo'}</span>
+      <span class="badge badge-purple">${enrollment.career_name||'Sin carrera'}</span>
+      <span class="badge badge-success">Sem. ${enrollment.semester||'?'}</span>
+      <span class="badge badge-warning">${enrollment.period||''}</span>`;
+  }
+
+  // Stats
+  const finals = grades.filter(g => g.final_score !== null);
+  const avg = finals.length ? (finals.reduce((s,g)=>s+g.final_score,0)/finals.length).toFixed(1) : '—';
+  document.getElementById('p-avg').textContent = avg;
+  document.getElementById('p-avg').className = `font-display font-800 text-2xl ${parseFloat(avg)>=9?'grade-excellent':parseFloat(avg)>=7?'grade-good':parseFloat(avg)>=6?'grade-regular':'grade-fail'}`;
+
+  // Attendance %
+  const totalAtt = attendance.reduce((s,a)=>s+a.count,0);
+  const presentAtt = attendance.filter(a=>a.status==='present').reduce((s,a)=>s+a.count,0);
+  const attPct = totalAtt ? `${Math.round((presentAtt/totalAtt)*100)}%` : '—';
+  document.getElementById('p-att').textContent = attPct;
+  document.getElementById('p-notif').textContent = notifications.length;
+
+  // Grades list grouped by subject
+  const gradeMap = {};
+  grades.forEach(g => {
+    if (!gradeMap[g.subject_name]) gradeMap[g.subject_name] = { partials:{}, final:null };
+    gradeMap[g.subject_name].partials[g.partial] = g.score;
+    if (g.final_score !== null) gradeMap[g.subject_name].final = g.final_score;
+  });
+
+  const gradesList = document.getElementById('p-grades-list');
+  if (!Object.keys(gradeMap).length) {
+    gradesList.innerHTML = '<p class="text-sm text-[var(--text-tertiary)]">Sin calificaciones registradas aún.</p>';
+  } else {
+    gradesList.innerHTML = Object.entries(gradeMap).map(([subj, data]) => {
+      const fc = data.final >= 9 ? 'grade-excellent' : data.final >= 7 ? 'grade-good' : data.final >= 6 ? 'grade-regular' : data.final !== null ? 'grade-fail' : 'text-[var(--text-tertiary)]';
+      const w = data.final !== null ? Math.min(100,(data.final/10)*100) : 0;
+      return `
+        <div class="p-3 rounded-xl bg-[var(--bg-hover)]">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-sm font-600 text-[var(--text-primary)] truncate flex-1">${subj}</span>
+            <span class="font-display font-800 text-xl ${fc} ml-3">${data.final ?? '—'}</span>
+          </div>
+          <div class="progress-bar mb-1"><div class="progress-fill" style="width:${w}%"></div></div>
+          <div class="flex gap-2 mt-1">
+            ${[1,2,3,4].map(p => `<span class="text-[10px] px-1.5 py-0.5 rounded bg-[var(--bg-card)] text-[var(--text-tertiary)]">${p}°: ${data.partials[p]??'—'}</span>`).join('')}
+          </div>
+        </div>`;
+    }).join('');
+  }
+
+  // Attendance by subject
+  const attBySubject = {};
+  attendance.forEach(a => {
+    if (!attBySubject[a.subject_name]) attBySubject[a.subject_name] = { present:0, absent:0, late:0, justified:0 };
+    attBySubject[a.subject_name][a.status] = (attBySubject[a.subject_name][a.status]||0)+a.count;
+  });
+
+  const attList = document.getElementById('p-attendance-list');
+  if (!Object.keys(attBySubject).length) {
+    attList.innerHTML = '<p class="text-sm text-[var(--text-tertiary)]">Sin registros de asistencia.</p>';
+  } else {
+    attList.innerHTML = Object.entries(attBySubject).map(([subj,d]) => {
+      const total = (d.present||0)+(d.absent||0)+(d.late||0)+(d.justified||0);
+      const pct = total ? Math.round((d.present/total)*100) : 0;
+      const barColor = pct >= 85 ? 'from-green-400 to-green-600' : pct >= 75 ? 'from-blue-400 to-blue-600' : 'from-red-400 to-red-600';
+      return `
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <span class="text-sm font-500 text-[var(--text-primary)] truncate flex-1">${subj}</span>
+            <span class="text-sm font-700 ${pct<75?'text-red-400':'text-green-400'} ml-2">${pct}%</span>
+          </div>
+          <div class="w-full h-2 rounded-full bg-[var(--border-color)] overflow-hidden">
+            <div class="h-full rounded-full bg-gradient-to-r ${barColor} transition-all duration-700" style="width:${pct}%"></div>
+          </div>
+          <div class="flex gap-3 mt-1 text-[10px] text-[var(--text-tertiary)]">
+            <span>✓ ${d.present||0} pres.</span>
+            <span>✗ ${d.absent||0} aus.</span>
+            ${d.late ? `<span>⏱ ${d.late} tard.</span>` : ''}
+            ${d.justified ? `<span>📋 ${d.justified} just.</span>` : ''}
+          </div>
+        </div>`;
+    }).join('');
+  }
+
+  // Conduct
+  const conductList = document.getElementById('p-conduct-list');
+  const conductBadge = document.getElementById('conduct-badge');
+  if (conducts.length) {
+    conductBadge.className = 'badge badge-warning';
+    conductBadge.textContent = conducts.length;
+    conductBadge.classList.remove('hidden');
+    const typeIcons = { warning:'⚠️', suspension:'🚫', expulsion:'❌', commendation:'🏆', note:'📝' };
+    conductList.innerHTML = conducts.map(c => `
+      <div class="p-3 rounded-xl bg-[var(--bg-hover)] flex gap-3">
+        <span class="text-lg flex-shrink-0">${typeIcons[c.type]||'📋'}</span>
+        <div class="flex-1 min-w-0">
+          <div class="flex items-center justify-between gap-2 mb-0.5">
+            <span class="badge badge-${c.type==='commendation'?'success':c.severity==='high'||c.severity==='critical'?'danger':'warning'} text-[10px]">${c.type}</span>
+            <span class="text-xs text-[var(--text-tertiary)]">${c.date}</span>
+          </div>
+          <p class="text-sm text-[var(--text-secondary)] truncate">${c.description}</p>
+        </div>
+      </div>`).join('');
+  } else {
+    conductList.innerHTML = '<p class="text-sm text-[var(--text-tertiary)]">Sin reportes de conducta. 🎉</p>';
+  }
+
+  // Citations
+  const citationList = document.getElementById('p-citation-list');
+  const citationBadge = document.getElementById('citation-badge');
+  const pending = citations.filter(c=>c.status==='pending');
+  if (pending.length) {
+    citationBadge.className = 'badge badge-danger';
+    citationBadge.textContent = pending.length;
+    citationBadge.classList.remove('hidden');
+  }
+  if (citations.length) {
+    const statusConfig = { pending:['badge-warning','Pendiente'], attended:['badge-success','Atendido'], missed:['badge-danger','No pres.'], rescheduled:['badge-info','Reprog.'] };
+    citationList.innerHTML = citations.map(c => {
+      const [cls,label] = statusConfig[c.status]||['badge-info',c.status];
+      return `
+        <div class="p-3 rounded-xl bg-[var(--bg-hover)] ${c.status==='pending'?'border border-amber-500/30':''}">
+          <div class="flex items-center justify-between mb-1">
+            <span class="badge ${cls} text-[10px]">${label}</span>
+            <span class="text-xs text-[var(--text-tertiary)]">${c.citation_date}</span>
+          </div>
+          <p class="text-sm font-500 text-[var(--text-primary)]">${c.reason}</p>
+          ${c.location?`<p class="text-xs text-[var(--text-tertiary)] mt-0.5">📍 ${c.location}</p>`:''}
+        </div>`;
+    }).join('');
+  } else {
+    citationList.innerHTML = '<p class="text-sm text-[var(--text-tertiary)]">Sin citatorios. 👍</p>';
+  }
+
+  // Pre-fill edit form
+  document.getElementById('ep-firstName').value = u.first_name;
+  document.getElementById('ep-lastName').value = u.last_name;
+  document.getElementById('ep-email').value = u.email;
+  document.getElementById('ep-phone').value = u.phone||'';
+
+  // Animate
+  anime({ targets:'#profile-content > *', opacity:[0,1], translateY:[12,0], delay:anime.stagger(80), duration:400, easing:'easeOutQuad' });
+}
+
+async function uploadAvatar(input) {
+  if (!input.files[0]) return;
+  const fd = new FormData();
+  fd.append('avatar', input.files[0]);
+  const res = await API.uploadFile('/users/avatar', fd);
+  if (res?.ok) {
+    const url = res.data.data.avatar;
+    document.getElementById('avatar-img').src = url;
+    document.getElementById('avatar-img').classList.remove('hidden');
+    document.getElementById('avatar-initials').classList.add('hidden');
+    const storedUser = API.getUser();
+    if (storedUser) { storedUser.avatar = url; API.setUser(storedUser); }
+    Toast.success('Foto de perfil actualizada.');
+  } else Toast.error(res?.data?.message || 'Error al subir foto.');
+}
+
+async function saveProfile(e) {
+  e.preventDefault();
+  const newPwd = document.getElementById('ep-newPwd').value;
+  const confirmPwd = document.getElementById('ep-confirmPwd').value;
+  const currentPwd = document.getElementById('ep-currentPwd').value;
+
+  // Update info
+  const updateRes = await API.put(`/users/${myUser.id}`, {
+    firstName: document.getElementById('ep-firstName').value,
+    lastName: document.getElementById('ep-lastName').value,
+    email: document.getElementById('ep-email').value,
+    phone: document.getElementById('ep-phone').value,
+  });
+  if (!updateRes?.ok) { Toast.error(updateRes?.data?.message||'Error al actualizar.'); return; }
+
+  // Change password if provided
+  if (newPwd) {
+    if (newPwd !== confirmPwd) { Toast.error('Las contraseñas no coinciden.'); return; }
+    if (!currentPwd) { Toast.error('Ingresa tu contraseña actual para cambiarla.'); return; }
+    const pwdRes = await API.post('/auth/change-password', { currentPassword: currentPwd, newPassword: newPwd });
+    if (!pwdRes?.ok) { Toast.error(pwdRes?.data?.message||'Error al cambiar contraseña.'); return; }
+    document.getElementById('ep-currentPwd').value='';
+    document.getElementById('ep-newPwd').value='';
+    document.getElementById('ep-confirmPwd').value='';
+  }
+
+  Toast.success('Perfil actualizado correctamente.');
+  await loadProfile();
+}
+</script>
+</body>
+</html>

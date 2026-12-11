@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="auto">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Panel — UniVex</title>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,400&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/animejs/3.2.1/anime.min.js"></script>
+  <link rel="stylesheet" href="../assets/css/main.css" />
+  <script>tailwind.config={darkMode:'class',theme:{extend:{fontFamily:{display:['Syne','sans-serif'],body:['DM Sans','sans-serif']}}}}</script>
+</head>
+<body class="font-body bg-[var(--bg-base)] text-[var(--text-primary)]">
+
+<div class="dashboard-layout">
+  <!-- Sidebar -->
+  <aside id="app-sidebar" class="sidebar"></aside>
+  <div id="sidebar-overlay" class="sidebar-overlay"></div>
+
+  <!-- Main -->
+  <div class="main-content">
+    <header id="app-header" class="top-header"></header>
+
+    <main id="page-content" class="page-content">
+      <!-- Stats Grid -->
+      <div id="stats-grid" class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+        <div class="stat-card animate-pulse">
+          <div class="h-4 bg-[var(--border-color)] rounded w-20 mb-3"></div>
+          <div class="h-8 bg-[var(--border-color)] rounded w-16"></div>
+        </div>
+        <div class="stat-card animate-pulse">
+          <div class="h-4 bg-[var(--border-color)] rounded w-20 mb-3"></div>
+          <div class="h-8 bg-[var(--border-color)] rounded w-16"></div>
+        </div>
+        <div class="stat-card animate-pulse">
+          <div class="h-4 bg-[var(--border-color)] rounded w-20 mb-3"></div>
+          <div class="h-8 bg-[var(--border-color)] rounded w-16"></div>
+        </div>
+        <div class="stat-card animate-pulse">
+          <div class="h-4 bg-[var(--border-color)] rounded w-20 mb-3"></div>
+          <div class="h-8 bg-[var(--border-color)] rounded w-16"></div>
+        </div>
+      </div>
+
+      <!-- Content Grid -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <!-- Recent Activity -->
+        <div class="lg:col-span-2 glass-card rounded-2xl p-6">
+          <h3 class="font-display font-700 text-base mb-4 text-[var(--text-primary)]">Actividad Reciente</h3>
+          <div id="activity-list" class="space-y-3">
+            <div class="flex items-center gap-3 p-3 rounded-xl bg-[var(--bg-hover)] animate-pulse">
+              <div class="w-8 h-8 bg-[var(--border-color)] rounded-full"></div>
+              <div class="flex-1"><div class="h-3 bg-[var(--border-color)] rounded w-3/4 mb-2"></div><div class="h-3 bg-[var(--border-color)] rounded w-1/2"></div></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Quick Actions / Info -->
+        <div class="glass-card rounded-2xl p-6">
+          <h3 class="font-display font-700 text-base mb-4 text-[var(--text-primary)]">Acciones Rápidas</h3>
+          <div id="quick-actions" class="space-y-2"></div>
+        </div>
+      </div>
+
+      <!-- Role-specific section -->
+      <div id="role-section" class="mt-6"></div>
+    </main>
+  </div>
+</div>
+
+<div id="toast-container"></div>
+
+<script src="../assets/js/theme.js"></script>
+<script src="../assets/js/api.js"></script>
+<script src="../assets/js/dashboard-shell.js"></script>
+<script>
+(async () => {
+  const ctx = await DashboardShell.init('Panel Principal', 'dashboard');
+  if (!ctx) return;
+  const { user } = ctx;
+
+  // Load dashboard stats
+  const res = await API.get('/dashboard/stats');
+  if (!res?.ok) { Toast.error('Error al cargar datos del panel.'); return; }
+  const stats = res.data.data;
+
+  renderStats(stats, user.role);
+  renderActivity(stats.recentActivity || []);
+  renderQuickActions(user.role);
+  renderRoleSection(stats, user.role);
+
+  // Animate stats
+  setTimeout(() => {
+    anime({
+      targets: '.stat-card',
+      opacity: [0, 1],
+      translateY: [16, 0],
+      delay: anime.stagger(80),
+      duration: 500,
+      easing: 'easeOutExpo',
+    });
+  }, 100);
+})();
+
+function renderStats(stats, role) {
+  const grid = document.getElementById('stats-grid');
+  let cards = [];
+
+  if (['superuser','director','admin_staff'].includes(role)) {
+    cards = [
+      { label: 'Alumnos', value: stats.totalStudents ?? '—', icon: '🎓', color: 'from-blue-500 to-blue-700', sub: 'inscritos activos' },
+      { label: 'Profesores', value: stats.totalTeachers ?? '—', icon: '👩‍🏫', color: 'from-purple-500 to-purple-700', sub: 'activos' },
+      { label: 'Grupos', value: stats.totalGroups ?? '—', icon: '📚', color: 'from-green-500 to-green-700', sub: 'activos' },
+      { label: 'Extraordinarios', value: stats.extraordinary ?? '—', icon: '⚠️', color: 'from-amber-500 to-orange-600', sub: 'pendientes' },
+    ];
+    if (role === 'superuser') {
+      cards.push({ label: 'En Línea', value: stats.onlineUsers ?? '—', icon: '🟢', color: 'from-teal-500 to-teal-700', sub: 'usuarios activos' });
+    }
+  } else if (role === 'teacher') {
+    cards = [
+      { label: 'Mis Grupos', value: stats.myGroups?.length ?? '—', icon: '📋', color: 'from-blue-500 to-blue-700', sub: 'grupos asignados' },
+      { label: 'Mis Materias', value: stats.mySubjects?.length ?? '—', icon: '📖', color: 'from-purple-500 to-purple-700', sub: 'materias' },
+      { label: 'Cal. Pendientes', value: stats.pendingGrades ?? '—', icon: '📝', color: 'from-amber-500 to-orange-600', sub: 'sin calificar' },
+      { label: 'Asist. Hoy', value: stats.todayAttendance ?? '—', icon: '✅', color: 'from-green-500 to-green-700', sub: 'registradas hoy' },
+    ];
+  } else if (role === 'student') {
+    const myGrades = stats.myGrades || [];
+    const finals = myGrades.filter(g => g.final_score !== null);
+    const avg = finals.length ? (finals.reduce((s,g) => s+g.final_score,0)/finals.length).toFixed(1) : '—';
+    const att = stats.myAttendance;
+    const pct = att?.total ? ((att.present/att.total)*100).toFixed(0) : '—';
+    cards = [
+      { label: 'Promedio General', value: avg, icon: '📊', color: 'from-blue-500 to-blue-700', sub: 'calificación promedio' },
+      { label: 'Asistencias', value: `${pct}%`, icon: '📅', color: 'from-green-500 to-green-700', sub: `${att?.absences ?? 0} faltas` },
+      { label: 'Notificaciones', value: stats.myNotifications?.length ?? '0', icon: '🔔', color: 'from-amber-500 to-orange-600', sub: 'sin leer' },
+      { label: 'Citatorios', value: stats.myCitations?.length ?? '0', icon: '📬', color: 'from-red-500 to-red-700', sub: 'pendientes' },
+    ];
+  }
+
+  grid.innerHTML = cards.map(c => `
+    <div class="stat-card opacity-0">
+      <div class="flex items-start justify-between mb-3">
+        <div class="stat-icon bg-gradient-to-br ${c.color}/15">
+          <span class="text-xl">${c.icon}</span>
+        </div>
+        <span class="text-xs text-[var(--text-tertiary)]">${c.sub}</span>
+      </div>
+      <div class="font-display font-800 text-3xl text-[var(--text-primary)] mb-1">${c.value}</div>
+      <div class="text-sm text-[var(--text-secondary)]">${c.label}</div>
+    </div>
+  `).join('');
+}
+
+function renderActivity(activities) {
+  const el = document.getElementById('activity-list');
+  if (!activities.length) {
+    el.innerHTML = '<p class="text-sm text-[var(--text-tertiary)] text-center py-4">No hay actividad reciente.</p>';
+    return;
+  }
+  const actionLabels = { CREATE: 'creó', UPDATE: 'actualizó', DELETE: 'eliminó' };
+  el.innerHTML = activities.map(a => `
+    <div class="flex items-start gap-3 p-3 rounded-xl hover:bg-[var(--bg-hover)] transition-colors">
+      <div class="w-8 h-8 rounded-full bg-gradient-to-br from-[var(--color-primary)] to-[var(--color-secondary)] flex items-center justify-center flex-shrink-0">
+        <span class="text-white text-xs font-700">${(a.user_name||'?')[0].toUpperCase()}</span>
+      </div>
+      <div class="flex-1 min-w-0">
+        <p class="text-sm text-[var(--text-primary)]">
+          <span class="font-600">${a.user_name || '—'}</span>
+          <span class="text-[var(--text-secondary)]"> ${actionLabels[a.action] || a.action} en </span>
+          <span class="font-600">${a.entity}</span>
+        </p>
+        <p class="text-xs text-[var(--text-tertiary)] mt-0.5">${new Date(a.created_at).toLocaleString('es-MX')}</p>
+      </div>
+      <span class="badge badge-info text-[10px] flex-shrink-0">${a.role||''}</span>
+    </div>
+  `).join('');
+}
+
+function renderQuickActions(role) {
+  const el = document.getElementById('quick-actions');
+  const actions = {
+    superuser: [
+      { label: 'Nuevo Usuario', href: 'users.html', icon: '👤' },
+      { label: 'Ver Auditoría', href: 'audit.html', icon: '🛡️' },
+      { label: 'Configuración', href: 'settings.html', icon: '⚙️' },
+      { label: 'Usuarios Online', href: 'users-online.html', icon: '🟢' },
+    ],
+    director: [
+      { label: 'Nuevo Alumno', href: 'students.html', icon: '🎓' },
+      { label: 'Ver Reportes', href: 'reports.html', icon: '📊' },
+      { label: 'Extraordinarios', href: 'extraordinary.html', icon: '⚠️' },
+      { label: 'Configuración', href: 'settings.html', icon: '⚙️' },
+    ],
+    teacher: [
+      { label: 'Registrar Calificaciones', href: 'grades.html', icon: '📝' },
+      { label: 'Pasar Lista', href: 'attendance.html', icon: '✅' },
+      { label: 'Reporte de Conducta', href: 'conduct.html', icon: '🚩' },
+      { label: 'Cuadro de Honor', href: 'rankings.html', icon: '🏆' },
+    ],
+    student: [
+      { label: 'Mis Calificaciones', href: 'my-grades.html', icon: '📊' },
+      { label: 'Mis Asistencias', href: 'my-attendance.html', icon: '📅' },
+      { label: 'Mis Citatorios', href: 'my-citations.html', icon: '📬' },
+      { label: 'Mi Perfil', href: 'student-profile.html', icon: '👤' },
+    ],
+    admin_staff: [
+      { label: 'Calificaciones', href: 'grades.html', icon: '📝' },
+      { label: 'Extraordinarios', href: 'extraordinary.html', icon: '⚠️' },
+      { label: 'Citatorios', href: 'citations.html', icon: '📬' },
+      { label: 'Reportes', href: 'reports.html', icon: '📊' },
+    ],
+  };
+  const list = actions[role] || [];
+  el.innerHTML = list.map(a => `
+    <a href="${a.href}" class="flex items-center gap-3 p-3 rounded-xl hover:bg-[var(--bg-hover)] transition-all group">
+      <span class="text-lg">${a.icon}</span>
+      <span class="text-sm font-500 text-[var(--text-secondary)] group-hover:text-[var(--text-primary)] transition-colors">${a.label}</span>
+      <svg class="w-4 h-4 ml-auto text-[var(--text-tertiary)] group-hover:text-[var(--color-primary)] transition-colors transform group-hover:translate-x-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+    </a>
+  `).join('');
+}
+
+function renderRoleSection(stats, role) {
+  const el = document.getElementById('role-section');
+  if (role === 'student') {
+    const conduct = stats.myConduct || [];
+    const citations = stats.myCitations || [];
+    if (!conduct.length && !citations.length) return;
+    el.innerHTML = `
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        ${conduct.length ? `
+        <div class="glass-card rounded-2xl p-6">
+          <h3 class="font-display font-700 text-base mb-4 text-[var(--text-primary)] flex items-center gap-2">
+            🚩 Reportes de Conducta
+            <span class="badge badge-warning">${conduct.length}</span>
+          </h3>
+          <div class="space-y-2">
+            ${conduct.map(c => `
+              <div class="flex items-center gap-3 p-3 rounded-xl bg-[var(--bg-hover)]">
+                <span class="badge badge-${c.type==='commendation'?'success':'warning'}">${c.type}</span>
+                <span class="text-sm text-[var(--text-secondary)] flex-1 truncate">${c.description}</span>
+                <span class="text-xs text-[var(--text-tertiary)]">${c.date}</span>
+              </div>`).join('')}
+          </div>
+        </div>` : ''}
+        ${citations.length ? `
+        <div class="glass-card rounded-2xl p-6">
+          <h3 class="font-display font-700 text-base mb-4 text-[var(--text-primary)] flex items-center gap-2">
+            📬 Citatorios Pendientes
+            <span class="badge badge-danger">${citations.length}</span>
+          </h3>
+          <div class="space-y-2">
+            ${citations.map(c => `
+              <div class="p-3 rounded-xl bg-red-500/5 border border-red-500/10">
+                <p class="text-sm font-600 text-[var(--text-primary)]">${c.reason}</p>
+                <p class="text-xs text-[var(--text-tertiary)] mt-1">📅 ${c.citation_date} ${c.citation_time||''} ${c.location?`• 📍 ${c.location}`:''}</p>
+              </div>`).join('')}
+          </div>
+        </div>` : ''}
+      </div>`;
+  }
+
+  if (role === 'teacher' && stats.myGroups?.length) {
+    el.innerHTML = `
+      <div class="glass-card rounded-2xl p-6">
+        <h3 class="font-display font-700 text-base mb-4 text-[var(--text-primary)]">Mis Grupos</h3>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          ${stats.myGroups.map(g => `
+            <div class="p-4 rounded-xl bg-[var(--bg-hover)] border border-[var(--border-color)]">
+              <p class="font-display font-700 text-[var(--text-primary)]">${g.name}</p>
+              <p class="text-sm text-[var(--text-secondary)] mt-1">👥 ${g.students} alumnos</p>
+            </div>`).join('')}
+        </div>
+      </div>`;
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+  <meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Suscripciones — UniVex Platform</title>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet"/>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/animejs/3.2.1/anime.min.js"></script>
+  <link rel="stylesheet" href="../assets/css/platform.css"/>
+  <script>tailwind.config={darkMode:'class',theme:{extend:{fontFamily:{display:['Syne','sans-serif'],body:['DM Sans','sans-serif']}}}}</script>
+</head>
+<body class="font-body">
+<div class="platform-layout">
+  <aside id="platform-sidebar" class="platform-sidebar"></aside>
+  <div id="sidebar-overlay" class="p-sidebar-overlay"></div>
+  <div class="platform-main">
+    <header id="platform-header" class="platform-header"></header>
+    <main id="page-content" class="platform-content">
+
+      <!-- Revenue KPIs -->
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
+        <div class="p-stat-card text-center">
+          <div id="mrr-val" class="font-display font-800 text-3xl text-indigo-400 mrr-glow">—</div>
+          <div class="text-sm text-gray-400 mt-1">MRR</div>
+        </div>
+        <div class="p-stat-card text-center">
+          <div id="arr-val" class="font-display font-800 text-3xl text-purple-400 mrr-glow">—</div>
+          <div class="text-sm text-gray-400 mt-1">ARR Proyectado</div>
+        </div>
+        <div class="p-stat-card text-center">
+          <div id="expiring-count" class="font-display font-800 text-3xl text-amber-400">—</div>
+          <div class="text-sm text-gray-400 mt-1">Vencen en 30 días</div>
+        </div>
+      </div>
+
+      <!-- Expiring alert -->
+      <div id="expiring-alert" class="hidden mb-5 p-4 rounded-xl" style="background:rgba(245,158,11,0.1);border:1px solid rgba(245,158,11,0.2)">
+        <h4 class="font-700 text-amber-400 mb-3 flex items-center gap-2">⚠️ Suscripciones por Vencer</h4>
+        <div id="expiring-list" class="space-y-2"></div>
+      </div>
+
+      <!-- All subscriptions table -->
+      <div class="p-table-wrapper">
+        <div class="p-5 border-b flex items-center justify-between" style="border-color:var(--p-border)">
+          <h2 class="font-display font-700 text-base text-white">💳 Todas las Suscripciones</h2>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="p-table">
+            <thead><tr>
+              <th>Institución</th>
+              <th>Plan</th>
+              <th class="text-right">Precio/mes</th>
+              <th>Estado</th>
+              <th>Vence</th>
+              <th class="text-center">Días restantes</th>
+              <th class="text-center">Alumnos</th>
+              <th>Acciones</th>
+            </tr></thead>
+            <tbody id="subs-tbody">
+              <tr><td colspan="8" class="text-center py-10 text-gray-500">Cargando...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<!-- Upgrade plan modal -->
+<div id="plan-modal" class="p-modal-overlay">
+  <div class="p-modal-box p-6">
+    <div class="flex items-center justify-between mb-5">
+      <h3 class="font-display font-700 text-lg text-white">Cambiar Plan</h3>
+      <button onclick="document.getElementById('plan-modal').classList.remove('open')" class="text-gray-500 hover:text-white">✕</button>
+    </div>
+    <form id="plan-form" class="space-y-4">
+      <input type="hidden" id="pm-tenant-id"/>
+      <div>
+        <label class="p-label">Nuevo Plan</label>
+        <select id="pm-plan" class="p-select">
+          <option value="starter">Starter — $299/mes (100 alumnos)</option>
+          <option value="professional">Professional — $599/mes (500 alumnos)</option>
+          <option value="enterprise">Enterprise — $1,299/mes (5,000 alumnos)</option>
+        </select>
+      </div>
+      <div>
+        <label class="p-label">Nueva fecha de vencimiento</label>
+        <input id="pm-expires" type="date" class="p-input"/>
+      </div>
+      <div class="flex gap-3">
+        <button type="button" onclick="document.getElementById('plan-modal').classList.remove('open')" class="p-btn p-btn-secondary flex-1">Cancelar</button>
+        <button type="submit" class="p-btn p-btn-primary flex-1">Guardar</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div id="toast-container"></div>
+<script src="../assets/js/platform.js"></script>
+<script>
+(async () => {
+  await PlatformShell.init('Suscripciones & Billing', 'subscriptions');
+  const res = await PlatformAPI.get('/platform/subscriptions');
+  if (!res?.ok) { PToast.error('Error.'); return; }
+  const { tenants, mrr, arr, expiringSoon } = res.data.data;
+
+  document.getElementById('mrr-val').textContent = `$${mrr.toLocaleString()}`;
+  document.getElementById('arr-val').textContent = `$${arr.toLocaleString()}`;
+  document.getElementById('expiring-count').textContent = expiringSoon.length;
+
+  if (expiringSoon.length) {
+    document.getElementById('expiring-alert').classList.remove('hidden');
+    document.getElementById('expiring-list').innerHTML = expiringSoon.map(t => `
+      <div class="flex items-center justify-between p-2.5 rounded-xl" style="background:rgba(245,158,11,0.08)">
+        <div>
+          <p class="text-sm font-600 text-white">${t.name}</p>
+          <p class="text-xs text-gray-400">${t.plan} · Vence: ${new Date(t.subscription_ends_at).toLocaleDateString('es-MX')}</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <span class="text-sm font-700 text-amber-400">${t.days_remaining} días</span>
+          <button onclick="openPlanModal('${t.id}','${t.plan}')" class="p-btn p-btn-secondary text-xs py-1">Renovar</button>
+        </div>
+      </div>`).join('');
+  }
+
+  const tbody = document.getElementById('subs-tbody');
+  tbody.innerHTML = tenants.map(t => {
+    const days = t.days_remaining;
+    const daysColor = days === null ? 'text-gray-400' : days <= 7 ? 'text-red-400 font-700' : days <= 30 ? 'text-amber-400 font-600' : 'text-green-400';
+    const expiry = t.subscription_ends_at ? new Date(t.subscription_ends_at).toLocaleDateString('es-MX',{day:'2-digit',month:'short',year:'numeric'}) : '—';
+    return `<tr>
+      <td>
+        <div class="flex items-center gap-2">
+          <div class="tenant-logo w-8 h-8 text-xs">${t.name[0]}</div>
+          <div><p class="text-sm font-600 text-white">${t.name}</p><p class="text-xs text-gray-500">${t.slug}</p></div>
+        </div>
+      </td>
+      <td><span class="p-badge p-badge-${t.plan}">${t.plan}</span></td>
+      <td class="text-right font-display font-700 text-indigo-400">$${t.monthly_price.toLocaleString()}</td>
+      <td><span class="p-badge p-badge-${t.status}">${t.status}</span></td>
+      <td class="text-sm text-gray-400">${expiry}</td>
+      <td class="text-center text-sm ${daysColor}">${days !== null ? days+'d' : '∞'}</td>
+      <td class="text-center text-sm text-white">${t.students}</td>
+      <td>
+        <div class="flex gap-1.5">
+          <button onclick="openPlanModal('${t.id}','${t.plan}')" class="p-btn p-btn-secondary text-xs py-1 px-2.5">💳 Plan</button>
+          <a href="tenant-detail.html?id=${t.id}" class="p-btn p-btn-secondary text-xs py-1 px-2.5">Ver</a>
+        </div>
+      </td>
+    </tr>`;
+  }).join('');
+
+  anime({ targets:'#subs-tbody tr', opacity:[0,1], delay:anime.stagger(25), duration:250 });
+  anime({ targets:'.p-stat-card', opacity:[0,1], translateY:[12,0], delay:anime.stagger(80), duration:350 });
+})();
+
+function openPlanModal(tenantId, currentPlan) {
+  document.getElementById('pm-tenant-id').value = tenantId;
+  document.getElementById('pm-plan').value = currentPlan;
+  const nextYear = new Date(); nextYear.setFullYear(nextYear.getFullYear()+1);
+  document.getElementById('pm-expires').value = nextYear.toISOString().split('T')[0];
+  document.getElementById('plan-modal').classList.add('open');
+}
+
+document.getElementById('plan-form').addEventListener('submit', async e => {
+  e.preventDefault();
+  const tenantId = document.getElementById('pm-tenant-id').value;
+  const plan = document.getElementById('pm-plan').value;
+  const expiresVal = document.getElementById('pm-expires').value;
+  const res = await PlatformAPI.patch(`/platform/subscriptions/${tenantId}`, { plan, subscriptionEndsAt: expiresVal ? new Date(expiresVal).toISOString() : undefined });
+  if (res?.ok) { PToast.success('Plan actualizado.'); document.getElementById('plan-modal').classList.remove('open'); setTimeout(()=>location.reload(),800); }
+  else PToast.error(res?.data?.message||'Error.');
+});
+</script>
+</body>
+</html>

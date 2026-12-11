@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="auto">
+<head>
+  <meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Registrar Institución — UniVex SaaS</title>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet"/>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/animejs/3.2.1/anime.min.js"></script>
+  <link rel="stylesheet" href="assets/css/main.css"/>
+  <script>tailwind.config={darkMode:'class',theme:{extend:{fontFamily:{display:['Syne','sans-serif'],body:['DM Sans','sans-serif']}}}}</script>
+</head>
+<body class="font-body min-h-screen bg-[var(--bg-base)] text-[var(--text-primary)]">
+
+<div class="min-h-screen flex items-center justify-center p-4">
+  <div class="w-full max-w-xl">
+
+    <div class="text-center mb-8">
+      <div class="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-gradient-to-br from-[var(--color-primary)] to-[var(--color-secondary)] mb-4">
+        <svg class="w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
+      </div>
+      <h1 class="font-display text-3xl font-800 text-[var(--text-primary)]">Registra tu Institución</h1>
+      <p class="text-[var(--text-secondary)] mt-2">14 días de prueba gratis. Sin tarjeta de crédito.</p>
+    </div>
+
+    <!-- Plans -->
+    <div class="grid grid-cols-3 gap-3 mb-6">
+      <label class="plan-card cursor-pointer" for="plan-starter">
+        <input type="radio" id="plan-starter" name="plan" value="starter" class="hidden"/>
+        <div class="glass-card rounded-xl p-4 text-center hover:border-blue-400/40 transition-all border border-transparent" id="card-starter">
+          <div class="text-2xl mb-2">🌱</div>
+          <div class="font-display font-700 text-sm">Starter</div>
+          <div class="text-xl font-800 text-blue-400 my-1">$299</div>
+          <div class="text-xs text-[var(--text-secondary)]">100 alumnos</div>
+        </div>
+      </label>
+      <label class="plan-card cursor-pointer" for="plan-professional">
+        <input type="radio" id="plan-professional" name="plan" value="professional" class="hidden" checked/>
+        <div class="glass-card rounded-xl p-4 text-center border-2 border-[var(--color-primary)] relative" id="card-professional">
+          <div class="absolute -top-2.5 left-1/2 -translate-x-1/2 bg-[var(--color-primary)] text-white text-[10px] font-700 px-2 py-0.5 rounded-full">Popular</div>
+          <div class="text-2xl mb-2">🚀</div>
+          <div class="font-display font-700 text-sm">Professional</div>
+          <div class="text-xl font-800 text-[var(--color-primary)] my-1">$599</div>
+          <div class="text-xs text-[var(--text-secondary)]">500 alumnos</div>
+        </div>
+      </label>
+      <label class="plan-card cursor-pointer" for="plan-enterprise">
+        <input type="radio" id="plan-enterprise" name="plan" value="enterprise" class="hidden"/>
+        <div class="glass-card rounded-xl p-4 text-center hover:border-amber-400/40 transition-all border border-transparent" id="card-enterprise">
+          <div class="text-2xl mb-2">🏛️</div>
+          <div class="font-display font-700 text-sm">Enterprise</div>
+          <div class="text-xl font-800 text-amber-400 my-1">$1,299</div>
+          <div class="text-xs text-[var(--text-secondary)]">5,000 alumnos</div>
+        </div>
+      </label>
+    </div>
+
+    <!-- Success -->
+    <div id="success-box" class="hidden glass-card rounded-2xl p-8 text-center">
+      <div class="text-5xl mb-4">🎉</div>
+      <h2 class="font-display font-800 text-xl text-[var(--text-primary)] mb-2">¡Registro exitoso!</h2>
+      <div id="success-details" class="text-sm text-[var(--text-secondary)] space-y-2 mb-6 text-left bg-[var(--bg-hover)] rounded-xl p-4"></div>
+      <a id="go-login" href="/" class="btn-primary inline-block px-8 py-3 rounded-xl font-display font-700">Iniciar Sesión →</a>
+    </div>
+
+    <!-- Form -->
+    <div id="form-container" class="glass-card rounded-2xl p-8">
+      <div id="reg-error" class="hidden mb-4 p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 text-sm"></div>
+      <form id="reg-form">
+        <div class="mb-5 pb-5 border-b border-[var(--border-color)]">
+          <h3 class="text-xs font-700 uppercase tracking-wider text-[var(--text-secondary)] mb-4">Institución</h3>
+          <div class="space-y-4">
+            <div class="form-group">
+              <label class="form-label">Nombre de la Institución *</label>
+              <input id="schoolName" class="input-field w-full px-3 py-2.5 rounded-xl" placeholder="Universidad Ejemplo" required/>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Identificador único (slug) *</label>
+              <div class="relative">
+                <input id="slug" class="input-field w-full px-3 py-2.5 rounded-xl pr-20" placeholder="universidad-ejemplo" oninput="checkSlug()" required pattern="[a-z0-9-]{3,30}"/>
+                <span id="slug-status" class="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-600"></span>
+              </div>
+              <p class="text-xs text-[var(--text-tertiary)] mt-1">URL: univex.com/?tenant=<strong id="slug-preview">tu-slug</strong></p>
+            </div>
+          </div>
+        </div>
+        <div class="mb-5 pb-5 border-b border-[var(--border-color)]">
+          <h3 class="text-xs font-700 uppercase tracking-wider text-[var(--text-secondary)] mb-4">Administrador Principal</h3>
+          <div class="grid grid-cols-2 gap-4">
+            <div class="form-group"><label class="form-label">Nombre(s) *</label><input id="adminFirstName" class="input-field w-full px-3 py-2.5 rounded-xl" required/></div>
+            <div class="form-group"><label class="form-label">Apellido(s) *</label><input id="adminLastName" class="input-field w-full px-3 py-2.5 rounded-xl" required/></div>
+            <div class="form-group col-span-2"><label class="form-label">Email *</label><input id="adminEmail" type="email" class="input-field w-full px-3 py-2.5 rounded-xl" required/></div>
+            <div class="form-group col-span-2">
+              <label class="form-label">Contraseña *</label>
+              <input id="adminPassword" type="password" class="input-field w-full px-3 py-2.5 rounded-xl" placeholder="Mín. 8 chars, 1 mayúscula, 1 número" required/>
+            </div>
+          </div>
+        </div>
+        <button type="submit" id="submit-btn" class="btn-primary w-full py-3 rounded-xl font-display font-700 text-base">
+          <span id="btn-t">Comenzar Prueba Gratuita</span>
+          <span id="btn-s" class="hidden">⏳ Creando tu institución...</span>
+        </button>
+        <p class="text-xs text-[var(--text-tertiary)] text-center mt-3">14 días gratis. Sin tarjeta. Cancela cuando quieras.</p>
+      </form>
+    </div>
+    <p class="text-center text-xs text-[var(--text-secondary)] mt-4"><a href="/" class="hover:text-[var(--color-primary)]">← Ya tengo cuenta</a></p>
+  </div>
+</div>
+
+<script src="assets/js/theme.js"></script>
+<script>
+// Plan selection
+document.querySelectorAll('input[name="plan"]').forEach(radio => {
+  radio.addEventListener('change', () => {
+    document.querySelectorAll('.plan-card > div').forEach(d => { d.style.borderColor='transparent'; d.style.borderWidth='1px'; });
+    const card = document.getElementById('card-'+radio.value);
+    if (card) { card.style.borderColor='var(--color-primary)'; card.style.borderWidth='2px'; }
+  });
+});
+document.getElementById('plan-professional').checked = true;
+
+let slugTimer;
+function checkSlug() {
+  const slug = document.getElementById('slug').value.toLowerCase().trim();
+  document.getElementById('slug-preview').textContent = slug || 'tu-slug';
+  const status = document.getElementById('slug-status');
+  if (!slug) { status.textContent=''; return; }
+  if (!/^[a-z0-9-]{3,30}$/.test(slug)) { status.textContent='❌'; status.style.color='#ef4444'; return; }
+  status.textContent='⏳'; status.style.color='#94a3b8';
+  clearTimeout(slugTimer);
+  slugTimer = setTimeout(async () => {
+    try {
+      const res = await fetch('/api/register/check-slug/'+slug);
+      const data = await res.json();
+      status.textContent = data.available ? '✅' : '❌';
+      status.style.color = data.available ? '#4ade80' : '#ef4444';
+    } catch { status.textContent=''; }
+  }, 500);
+}
+
+document.getElementById('reg-form').addEventListener('submit', async e => {
+  e.preventDefault();
+  const errEl = document.getElementById('reg-error');
+  const btn = document.getElementById('submit-btn');
+  errEl.classList.add('hidden');
+  btn.disabled = true;
+  document.getElementById('btn-t').classList.add('hidden');
+  document.getElementById('btn-s').classList.remove('hidden');
+
+  const plan = document.querySelector('input[name="plan"]:checked')?.value || 'professional';
+  const body = {
+    schoolName: document.getElementById('schoolName').value,
+    slug: document.getElementById('slug').value.toLowerCase().trim(),
+    plan,
+    adminFirstName: document.getElementById('adminFirstName').value,
+    adminLastName: document.getElementById('adminLastName').value,
+    adminEmail: document.getElementById('adminEmail').value,
+    adminPassword: document.getElementById('adminPassword').value,
+  };
+
+  try {
+    const res = await fetch('/api/register', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body) });
+    const data = await res.json();
+    btn.disabled = false; document.getElementById('btn-t').classList.remove('hidden'); document.getElementById('btn-s').classList.add('hidden');
+    if (data.success) {
+      const d = data.data;
+      document.getElementById('success-details').innerHTML = `
+        <p>🏫 Institución: <strong>${d.tenant.name}</strong></p>
+        <p>🔗 Identificador: <code class="text-[var(--color-primary)]">${d.tenant.slug}</code></p>
+        <p>👤 Tu usuario: <code class="text-[var(--color-primary)]">${d.admin.username}</code></p>
+        <p>📦 Plan: ${d.tenant.plan} · ${d.tenant.status === 'trial' ? '14 días de prueba' : 'Activo'}</p>`;
+      document.getElementById('go-login').href = '/?tenant='+d.tenant.slug;
+      document.getElementById('form-container').classList.add('hidden');
+      document.getElementById('success-box').classList.remove('hidden');
+      anime({ targets:'#success-box', opacity:[0,1], translateY:[-16,0], duration:500, easing:'easeOutExpo' });
+    } else {
+      errEl.textContent = data.message || 'Error al registrar.';
+      errEl.classList.remove('hidden');
+    }
+  } catch(e) {
+    btn.disabled = false; document.getElementById('btn-t').classList.remove('hidden'); document.getElementById('btn-s').classList.add('hidden');
+    errEl.textContent = 'Error de conexión.'; errEl.classList.remove('hidden');
+  }
+});
+</script>
+</body>
+</html>

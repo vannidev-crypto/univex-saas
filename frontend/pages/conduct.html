@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="auto">
+<head>
+  <meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Reportes de Conducta — UniVex</title>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet"/>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/animejs/3.2.1/anime.min.js"></script>
+  <link rel="stylesheet" href="../assets/css/main.css"/>
+  <script>tailwind.config={darkMode:'class',theme:{extend:{fontFamily:{display:['Syne','sans-serif'],body:['DM Sans','sans-serif']}}}}</script>
+</head>
+<body class="font-body bg-[var(--bg-base)] text-[var(--text-primary)]">
+<div class="dashboard-layout">
+  <aside id="app-sidebar" class="sidebar"></aside>
+  <div id="sidebar-overlay" class="sidebar-overlay"></div>
+  <div class="main-content">
+    <header id="app-header" class="top-header"></header>
+    <main id="page-content" class="page-content">
+      <!-- Toolbar -->
+      <div class="glass-card rounded-2xl p-4 mb-6 flex flex-wrap gap-3 items-end">
+        <div class="flex-1 min-w-[140px]">
+          <label class="form-label">Tipo</label>
+          <select id="filter-type" class="form-select" onchange="loadReports()">
+            <option value="">Todos</option>
+            <option value="warning">Advertencia</option>
+            <option value="suspension">Suspensión</option>
+            <option value="expulsion">Expulsión</option>
+            <option value="commendation">Reconocimiento</option>
+            <option value="note">Nota</option>
+          </select>
+        </div>
+        <div class="flex-1 min-w-[130px]">
+          <label class="form-label">Estado</label>
+          <select id="filter-status" class="form-select" onchange="loadReports()">
+            <option value="">Todos</option>
+            <option value="open">Abierto</option>
+            <option value="resolved">Resuelto</option>
+            <option value="pending">Pendiente</option>
+          </select>
+        </div>
+        <button id="btn-add-report" onclick="openModal()" class="btn-primary px-5 py-2.5 rounded-xl text-sm whitespace-nowrap">+ Nuevo Reporte</button>
+      </div>
+
+      <!-- Cards -->
+      <div id="reports-grid" class="space-y-3">
+        <div class="glass-card rounded-2xl p-4 animate-pulse h-20"></div>
+        <div class="glass-card rounded-2xl p-4 animate-pulse h-20"></div>
+        <div class="glass-card rounded-2xl p-4 animate-pulse h-20"></div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<!-- Add Report Modal -->
+<div id="report-modal" class="modal-overlay">
+  <div class="modal-box p-6">
+    <div class="flex items-center justify-between mb-5">
+      <h3 class="font-display font-700 text-lg">Nuevo Reporte de Conducta</h3>
+      <button onclick="closeModal()" class="text-[var(--text-tertiary)] hover:text-[var(--text-primary)]">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <form id="report-form" class="space-y-4">
+      <div class="form-group">
+        <label class="form-label">Alumno</label>
+        <select id="m-student" class="form-select"></select>
+      </div>
+      <div class="grid grid-cols-2 gap-4">
+        <div class="form-group">
+          <label class="form-label">Tipo de Reporte</label>
+          <select id="m-type" class="form-select">
+            <option value="warning">⚠️ Advertencia</option>
+            <option value="suspension">🚫 Suspensión</option>
+            <option value="expulsion">❌ Expulsión</option>
+            <option value="commendation">🏆 Reconocimiento</option>
+            <option value="note">📝 Nota</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Severidad</label>
+          <select id="m-severity" class="form-select">
+            <option value="low">Baja</option>
+            <option value="medium">Media</option>
+            <option value="high">Alta</option>
+            <option value="critical">Crítica</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Fecha</label>
+        <input id="m-date" type="date" class="input-field w-full px-3 py-2.5 rounded-xl"/>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Descripción del incidente</label>
+        <textarea id="m-description" class="form-textarea" placeholder="Describe el incidente con detalle..." rows="3" required></textarea>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Acciones tomadas (opcional)</label>
+        <textarea id="m-actions" class="form-textarea" placeholder="Medidas o acciones aplicadas..." rows="2"></textarea>
+      </div>
+      <div class="flex gap-3">
+        <button type="button" onclick="closeModal()" class="btn-secondary flex-1 py-2.5 rounded-xl text-sm">Cancelar</button>
+        <button type="submit" class="btn-primary flex-1 py-2.5 rounded-xl text-sm">Guardar Reporte</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div id="toast-container"></div>
+<script src="../assets/js/theme.js"></script>
+<script src="../assets/js/api.js"></script>
+<script src="../assets/js/dashboard-shell.js"></script>
+<script>
+let currentUser, allStudents = [];
+
+(async () => {
+  const ctx = await DashboardShell.init('Reportes de Conducta', 'conduct');
+  if (!ctx) return;
+  currentUser = ctx.user;
+
+  if (currentUser.role === 'student') {
+    document.getElementById('btn-add-report').style.display = 'none';
+  }
+
+  if (currentUser.role !== 'student') {
+    const res = await API.get('/students');
+    allStudents = res?.data?.data || [];
+  }
+
+  document.getElementById('m-date').value = new Date().toISOString().split('T')[0];
+  await loadReports();
+})();
+
+async function loadReports() {
+  const grid = document.getElementById('reports-grid');
+  grid.innerHTML = '<div class="glass-card rounded-2xl p-4 animate-pulse h-16"></div><div class="glass-card rounded-2xl p-4 animate-pulse h-16"></div>';
+
+  const params = {};
+  const t = document.getElementById('filter-type').value;
+  const s = document.getElementById('filter-status').value;
+  if (t) params.type = t;
+  if (s) params.status = s;
+
+  const res = await API.get('/conduct', params);
+  if (!res?.ok) { Toast.error('Error al cargar reportes.'); return; }
+  const reports = res.data.data || [];
+
+  if (!reports.length) {
+    grid.innerHTML = '<div class="text-center py-16 text-[var(--text-tertiary)]"><p class="text-4xl mb-3">🏳️</p><p>No hay reportes de conducta.</p></div>';
+    return;
+  }
+
+  const typeConfig = {
+    warning:     { icon:'⚠️', badge:'badge-warning', label:'Advertencia' },
+    suspension:  { icon:'🚫', badge:'badge-danger',  label:'Suspensión' },
+    expulsion:   { icon:'❌', badge:'badge-danger',  label:'Expulsión' },
+    commendation:{ icon:'🏆', badge:'badge-success', label:'Reconocimiento' },
+    note:        { icon:'📝', badge:'badge-info',    label:'Nota' },
+  };
+  const severityBadge = { low:'badge-success', medium:'badge-warning', high:'badge-danger', critical:'badge-danger' };
+  const statusBadge = { open:'badge-warning', resolved:'badge-success', pending:'badge-info' };
+
+  grid.innerHTML = reports.map(r => {
+    const tc = typeConfig[r.type] || { icon:'📋', badge:'badge-info', label:r.type };
+    return `
+    <div class="glass-card rounded-2xl p-5 hover:shadow-md transition-all">
+      <div class="flex items-start justify-between gap-3 flex-wrap">
+        <div class="flex items-start gap-3">
+          <span class="text-2xl flex-shrink-0">${tc.icon}</span>
+          <div>
+            <div class="flex items-center gap-2 flex-wrap mb-1">
+              <span class="badge ${tc.badge}">${tc.label}</span>
+              <span class="badge ${severityBadge[r.severity]||'badge-info'} text-[10px]">${r.severity}</span>
+              <span class="badge ${statusBadge[r.status]||'badge-info'} text-[10px]">${r.status}</span>
+            </div>
+            <p class="font-600 text-sm text-[var(--text-primary)]">${r.student_name||'—'}</p>
+            <p class="text-xs text-[var(--text-tertiary)] mt-0.5">Reportado por: ${r.reported_by_name||'—'} · ${r.date}</p>
+          </div>
+        </div>
+        <div class="flex gap-2 ml-auto">
+          ${currentUser.role !== 'student' && r.status === 'open' ? `
+            <button onclick="resolveReport('${r.id}')" class="text-xs px-3 py-1.5 rounded-lg bg-green-500/10 text-green-500 hover:bg-green-500/20 transition-colors font-600">✓ Resolver</button>` : ''}
+        </div>
+      </div>
+      <p class="text-sm text-[var(--text-secondary)] mt-3 leading-relaxed">${r.description}</p>
+      ${r.actions_taken ? `<p class="text-xs text-[var(--text-tertiary)] mt-2 italic">Acciones: ${r.actions_taken}</p>` : ''}
+    </div>`;
+  }).join('');
+
+  anime({ targets:'#reports-grid > div', opacity:[0,1], translateY:[8,0], delay:anime.stagger(60), duration:300, easing:'easeOutQuad' });
+}
+
+async function resolveReport(id) {
+  const res = await API.patch(`/conduct/${id}/resolve`);
+  if (res?.ok) { Toast.success('Reporte resuelto.'); loadReports(); }
+  else Toast.error(res?.data?.message || 'Error.');
+}
+
+function openModal() {
+  document.getElementById('m-student').innerHTML = allStudents.map(s => `<option value="${s.id}">${s.first_name} ${s.last_name}</option>`).join('');
+  document.getElementById('report-modal').classList.add('open');
+}
+function closeModal() { document.getElementById('report-modal').classList.remove('open'); }
+
+document.getElementById('report-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const body = {
+    studentId: document.getElementById('m-student').value,
+    type: document.getElementById('m-type').value,
+    severity: document.getElementById('m-severity').value,
+    description: document.getElementById('m-description').value,
+    actionsTaken: document.getElementById('m-actions').value,
+    date: document.getElementById('m-date').value,
+  };
+  if (!body.description || !body.date || !body.studentId) { Toast.error('Completa los campos requeridos.'); return; }
+  const res = await API.post('/conduct', body);
+  if (res?.ok) { Toast.success('Reporte guardado.'); closeModal(); loadReports(); }
+  else Toast.error(res?.data?.message || 'Error al guardar reporte.');
+});
+</script>
+</body>
+</html>

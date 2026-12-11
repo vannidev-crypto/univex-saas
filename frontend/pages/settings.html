@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="auto">
+<head>
+  <meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Configuración — UniVex</title>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet"/>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/animejs/3.2.1/anime.min.js"></script>
+  <link rel="stylesheet" href="../assets/css/main.css"/>
+  <script>tailwind.config={darkMode:'class',theme:{extend:{fontFamily:{display:['Syne','sans-serif'],body:['DM Sans','sans-serif']}}}}</script>
+</head>
+<body class="font-body bg-[var(--bg-base)] text-[var(--text-primary)]">
+<div class="dashboard-layout">
+  <aside id="app-sidebar" class="sidebar"></aside>
+  <div id="sidebar-overlay" class="sidebar-overlay"></div>
+  <div class="main-content">
+    <header id="app-header" class="top-header"></header>
+    <main id="page-content" class="page-content">
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+
+        <!-- School Identity -->
+        <div class="glass-card rounded-2xl p-6">
+          <h3 class="font-display font-700 text-base mb-5 flex items-center gap-2">
+            🏫 <span>Identidad de la Escuela</span>
+          </h3>
+
+          <!-- Logo Upload -->
+          <div class="mb-5 flex flex-col items-center">
+            <div id="logo-preview" class="w-24 h-24 rounded-2xl bg-gradient-to-br from-[var(--color-primary)] to-[var(--color-secondary)] flex items-center justify-center mb-3 overflow-hidden shadow-lg cursor-pointer hover:opacity-90 transition-opacity" onclick="document.getElementById('logo-input').click()">
+              <img id="logo-img" class="w-full h-full object-cover hidden" alt="Logo" />
+              <span id="logo-placeholder" class="text-4xl">🏛️</span>
+            </div>
+            <label class="text-xs text-[var(--text-secondary)] mb-2">Clic para cambiar logo (máx. 5MB)</label>
+            <input id="logo-input" type="file" accept="image/*" class="hidden" onchange="uploadLogo(this)"/>
+            <div id="logo-progress" class="hidden w-full mt-2">
+              <div class="progress-bar"><div class="progress-fill" style="width:0%"></div></div>
+            </div>
+          </div>
+
+          <form id="identity-form" class="space-y-4">
+            <div class="form-group">
+              <label class="form-label">Nombre de la Institución</label>
+              <input id="s-school-name" class="input-field w-full px-3 py-2.5 rounded-xl" placeholder="Ej: Universidad TechVex" />
+            </div>
+            <div class="form-group">
+              <label class="form-label">Lema / Motto</label>
+              <input id="s-school-motto" class="input-field w-full px-3 py-2.5 rounded-xl" placeholder="Excelencia e Innovación" />
+            </div>
+            <div class="form-group">
+              <label class="form-label">Dirección</label>
+              <input id="s-school-address" class="input-field w-full px-3 py-2.5 rounded-xl" placeholder="Av. Principal 123, Ciudad" />
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div class="form-group">
+                <label class="form-label">Teléfono</label>
+                <input id="s-school-phone" class="input-field w-full px-3 py-2.5 rounded-xl" placeholder="+52 555 1234567" />
+              </div>
+              <div class="form-group">
+                <label class="form-label">Email</label>
+                <input id="s-school-email" type="email" class="input-field w-full px-3 py-2.5 rounded-xl" placeholder="contacto@escuela.edu" />
+              </div>
+            </div>
+            <button type="submit" class="btn-primary w-full py-2.5 rounded-xl text-sm">Guardar Identidad</button>
+          </form>
+        </div>
+
+        <!-- Brand Colors -->
+        <div class="glass-card rounded-2xl p-6">
+          <h3 class="font-display font-700 text-base mb-5 flex items-center gap-2">
+            🎨 <span>Colores de la Institución</span>
+          </h3>
+
+          <form id="colors-form" class="space-y-4">
+            <div class="form-group">
+              <label class="form-label">Color Primario</label>
+              <div class="flex gap-3 items-center">
+                <input id="s-primary-color" type="color" class="w-12 h-10 rounded-lg border-0 cursor-pointer bg-transparent" />
+                <input id="s-primary-hex" class="input-field flex-1 px-3 py-2.5 rounded-xl text-sm font-mono" placeholder="#1e40af" oninput="syncColor('primary')" />
+              </div>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Color Secundario</label>
+              <div class="flex gap-3 items-center">
+                <input id="s-secondary-color" type="color" class="w-12 h-10 rounded-lg border-0 cursor-pointer bg-transparent" />
+                <input id="s-secondary-hex" class="input-field flex-1 px-3 py-2.5 rounded-xl text-sm font-mono" placeholder="#7c3aed" oninput="syncColor('secondary')" />
+              </div>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Color de Acento</label>
+              <div class="flex gap-3 items-center">
+                <input id="s-accent-color" type="color" class="w-12 h-10 rounded-lg border-0 cursor-pointer bg-transparent" />
+                <input id="s-accent-hex" class="input-field flex-1 px-3 py-2.5 rounded-xl text-sm font-mono" placeholder="#f59e0b" oninput="syncColor('accent')" />
+              </div>
+            </div>
+
+            <!-- Live Preview -->
+            <div class="p-4 rounded-xl bg-[var(--bg-hover)] mt-2">
+              <p class="text-xs text-[var(--text-tertiary)] mb-2 font-600 uppercase tracking-wider">Vista Previa</p>
+              <div class="flex gap-2">
+                <div id="preview-primary" class="flex-1 h-8 rounded-lg transition-colors"></div>
+                <div id="preview-secondary" class="flex-1 h-8 rounded-lg transition-colors"></div>
+                <div id="preview-accent" class="flex-1 h-8 rounded-lg transition-colors"></div>
+              </div>
+            </div>
+
+            <button type="submit" class="btn-primary w-full py-2.5 rounded-xl text-sm">Guardar Colores</button>
+          </form>
+        </div>
+
+        <!-- Academic Config -->
+        <div class="glass-card rounded-2xl p-6">
+          <h3 class="font-display font-700 text-base mb-5 flex items-center gap-2">
+            📚 <span>Configuración Académica</span>
+          </h3>
+          <form id="academic-form" class="space-y-4">
+            <div class="grid grid-cols-2 gap-3">
+              <div class="form-group">
+                <label class="form-label">Año Escolar</label>
+                <input id="s-current-year" class="input-field w-full px-3 py-2.5 rounded-xl" placeholder="2024" />
+              </div>
+              <div class="form-group">
+                <label class="form-label">Período Actual</label>
+                <input id="s-current-period" class="input-field w-full px-3 py-2.5 rounded-xl" placeholder="2024-A" />
+              </div>
+              <div class="form-group">
+                <label class="form-label">Cal. Mínima Aprobatoria</label>
+                <input id="s-passing-score" type="number" min="1" max="10" class="input-field w-full px-3 py-2.5 rounded-xl" placeholder="6" />
+              </div>
+              <div class="form-group">
+                <label class="form-label">Cal. Mín. Extraordinario</label>
+                <input id="s-extraordinary-score" type="number" min="1" max="10" class="input-field w-full px-3 py-2.5 rounded-xl" placeholder="6" />
+              </div>
+              <div class="form-group col-span-2">
+                <label class="form-label">% Máximo Faltas Permitidas</label>
+                <input id="s-max-absences" type="number" min="1" max="100" class="input-field w-full px-3 py-2.5 rounded-xl" placeholder="25" />
+              </div>
+            </div>
+            <button type="submit" class="btn-primary w-full py-2.5 rounded-xl text-sm">Guardar Config. Académica</button>
+          </form>
+        </div>
+
+        <!-- Change Password -->
+        <div class="glass-card rounded-2xl p-6">
+          <h3 class="font-display font-700 text-base mb-5 flex items-center gap-2">
+            🔐 <span>Cambiar Contraseña</span>
+          </h3>
+          <form id="password-form" class="space-y-4">
+            <div class="form-group">
+              <label class="form-label">Contraseña Actual</label>
+              <input id="p-current" type="password" class="input-field w-full px-3 py-2.5 rounded-xl" />
+            </div>
+            <div class="form-group">
+              <label class="form-label">Nueva Contraseña</label>
+              <input id="p-new" type="password" class="input-field w-full px-3 py-2.5 rounded-xl" />
+              <p class="text-xs text-[var(--text-tertiary)] mt-1">Mín. 8 chars, 1 mayúscula, 1 número, 1 especial</p>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Confirmar Nueva Contraseña</label>
+              <input id="p-confirm" type="password" class="input-field w-full px-3 py-2.5 rounded-xl" />
+            </div>
+            <button type="submit" class="btn-primary w-full py-2.5 rounded-xl text-sm">Cambiar Contraseña</button>
+          </form>
+        </div>
+
+      </div>
+    </main>
+  </div>
+</div>
+<div id="toast-container"></div>
+<script src="../assets/js/theme.js"></script>
+<script src="../assets/js/api.js"></script>
+<script src="../assets/js/dashboard-shell.js"></script>
+<script>
+let currentSettings = {};
+
+(async () => {
+  const ctx = await DashboardShell.init('Configuración', 'settings');
+  if (!ctx) return;
+
+  if (!['superuser','director'].includes(ctx.user.role)) {
+    Toast.warning('Solo directores y superadmin pueden editar la configuración.');
+  }
+
+  const res = await API.get('/settings/tenant');
+  if (res?.ok) {
+    currentSettings = res.data.data || {};
+    fillForm(currentSettings);
+  }
+
+  // Color sync
+  ['primary','secondary','accent'].forEach(type => {
+    document.getElementById(`s-${type}-color`).addEventListener('input', (e) => {
+      document.getElementById(`s-${type}-hex`).value = e.target.value;
+      document.getElementById(`preview-${type}`).style.backgroundColor = e.target.value;
+      document.documentElement.style.setProperty(`--color-${type}`, e.target.value);
+    });
+  });
+
+  document.getElementById('identity-form').addEventListener('submit', saveIdentity);
+  document.getElementById('colors-form').addEventListener('submit', saveColors);
+  document.getElementById('academic-form').addEventListener('submit', saveAcademic);
+  document.getElementById('password-form').addEventListener('submit', changePassword);
+
+  anime({ targets: '.glass-card', opacity: [0,1], translateY: [12,0], delay: anime.stagger(80), duration: 400, easing: 'easeOutQuad' });
+})();
+
+function fillForm(s) {
+  document.getElementById('s-school-name').value = s.school_name || '';
+  document.getElementById('s-school-motto').value = s.school_motto || '';
+  document.getElementById('s-school-address').value = s.school_address || '';
+  document.getElementById('s-school-phone').value = s.school_phone || '';
+  document.getElementById('s-school-email').value = s.school_email || '';
+  document.getElementById('s-current-year').value = s.current_year || '';
+  document.getElementById('s-current-period').value = s.current_period || '';
+  document.getElementById('s-passing-score').value = s.passing_score || '6';
+  document.getElementById('s-extraordinary-score').value = s.extraordinary_min_score || '6';
+  document.getElementById('s-max-absences').value = s.max_absences_percent || '25';
+
+  const colors = { primary: s.primary_color||'#1e40af', secondary: s.secondary_color||'#7c3aed', accent: s.accent_color||'#f59e0b' };
+  ['primary','secondary','accent'].forEach(t => {
+    document.getElementById(`s-${t}-color`).value = colors[t];
+    document.getElementById(`s-${t}-hex`).value = colors[t];
+    document.getElementById(`preview-${t}`).style.backgroundColor = colors[t];
+  });
+
+  // Always reset logo state first, then apply
+  const logoImg = document.getElementById('logo-img');
+  const logoPlaceholder = document.getElementById('logo-placeholder');
+  if (s.school_logo && s.school_logo.trim() !== '') {
+    logoImg.src = '';  // Clear first to force reload
+    logoImg.onload = () => {
+      logoImg.classList.remove('hidden');
+      logoPlaceholder.classList.add('hidden');
+    };
+    logoImg.onerror = () => {
+      logoImg.classList.add('hidden');
+      logoPlaceholder.classList.remove('hidden');
+    };
+    logoImg.src = s.school_logo;
+  } else {
+    logoImg.src = '';
+    logoImg.classList.add('hidden');
+    logoPlaceholder.classList.remove('hidden');
+  }
+}
+
+function syncColor(type) {
+  const hex = document.getElementById(`s-${type}-hex`).value;
+  if (/^#[0-9A-Fa-f]{6}$/.test(hex)) {
+    document.getElementById(`s-${type}-color`).value = hex;
+    document.getElementById(`preview-${type}`).style.backgroundColor = hex;
+    document.documentElement.style.setProperty(`--color-${type}`, hex);
+  }
+}
+
+async function uploadLogo(input) {
+  if (!input.files[0]) return;
+  const fd = new FormData();
+  fd.append('logo', input.files[0]);
+  const res = await API.uploadFile('/settings/logo', fd);
+  if (res?.ok) {
+    const url = res.data.data.logo;
+    document.getElementById('logo-img').src = url;
+    document.getElementById('logo-img').classList.remove('hidden');
+    document.getElementById('logo-placeholder').classList.add('hidden');
+    Toast.success('Logo actualizado.');
+  } else Toast.error(res?.data?.message || 'Error al subir logo.');
+}
+
+async function saveIdentity(e) {
+  e.preventDefault();
+  const res = await API.put('/settings', {
+    school_name: document.getElementById('s-school-name').value,
+    school_motto: document.getElementById('s-school-motto').value,
+    school_address: document.getElementById('s-school-address').value,
+    school_phone: document.getElementById('s-school-phone').value,
+    school_email: document.getElementById('s-school-email').value,
+  });
+  res?.ok ? Toast.success('Identidad guardada.') : Toast.error(res?.data?.message || 'Error.');
+}
+
+async function saveColors(e) {
+  e.preventDefault();
+  const res = await API.put('/settings', {
+    primary_color: document.getElementById('s-primary-hex').value,
+    secondary_color: document.getElementById('s-secondary-hex').value,
+    accent_color: document.getElementById('s-accent-hex').value,
+  });
+  res?.ok ? Toast.success('Colores guardados.') : Toast.error(res?.data?.message || 'Error.');
+}
+
+async function saveAcademic(e) {
+  e.preventDefault();
+  const res = await API.put('/settings', {
+    current_year: document.getElementById('s-current-year').value,
+    current_period: document.getElementById('s-current-period').value,
+    passing_score: document.getElementById('s-passing-score').value,
+    extraordinary_min_score: document.getElementById('s-extraordinary-score').value,
+    max_absences_percent: document.getElementById('s-max-absences').value,
+  });
+  res?.ok ? Toast.success('Configuración académica guardada.') : Toast.error(res?.data?.message || 'Error.');
+}
+
+async function changePassword(e) {
+  e.preventDefault();
+  const np = document.getElementById('p-new').value;
+  const cp = document.getElementById('p-confirm').value;
+  if (np !== cp) { Toast.error('Las contraseñas no coinciden.'); return; }
+  const res = await API.post('/auth/change-password', {
+    currentPassword: document.getElementById('p-current').value,
+    newPassword: np,
+  });
+  if (res?.ok) {
+    Toast.success('Contraseña cambiada.');
+    document.getElementById('password-form').reset();
+  } else Toast.error(res?.data?.message || 'Error al cambiar contraseña.');
+}
+</script>
+</body>
+</html>

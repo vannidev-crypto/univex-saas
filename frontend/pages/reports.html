@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="auto">
+<head>
+  <meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Reportes — UniVex</title>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet"/>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/animejs/3.2.1/anime.min.js"></script>
+  <link rel="stylesheet" href="../assets/css/main.css"/>
+  <script>tailwind.config={darkMode:'class',theme:{extend:{fontFamily:{display:['Syne','sans-serif'],body:['DM Sans','sans-serif']}}}}</script>
+</head>
+<body class="font-body bg-[var(--bg-base)] text-[var(--text-primary)]">
+<div class="dashboard-layout">
+  <aside id="app-sidebar" class="sidebar"></aside>
+  <div id="sidebar-overlay" class="sidebar-overlay"></div>
+  <div class="main-content">
+    <header id="app-header" class="top-header"></header>
+    <main id="page-content" class="page-content">
+
+      <!-- Tab nav -->
+      <div class="flex gap-2 mb-6 flex-wrap">
+        <button onclick="showTab('academic')" id="tab-academic" class="tab-btn active px-5 py-2.5 rounded-xl text-sm font-600 transition-all">📊 Académico</button>
+        <button onclick="showTab('attendance')" id="tab-attendance" class="tab-btn px-5 py-2.5 rounded-xl text-sm font-600 transition-all">📅 Asistencias</button>
+      </div>
+
+      <!-- Academic Report -->
+      <div id="section-academic">
+        <div class="glass-card rounded-2xl p-4 mb-6 flex flex-wrap gap-3 items-end">
+          <div class="flex-1 min-w-[120px]"><label class="form-label">Año</label><input id="ac-year" class="input-field px-3 py-2.5 rounded-xl w-full" value="2024"/></div>
+          <div class="flex-1 min-w-[120px]"><label class="form-label">Período</label><input id="ac-period" class="input-field px-3 py-2.5 rounded-xl w-full" value="2024-A"/></div>
+          <button onclick="loadAcademic()" class="btn-primary px-5 py-2.5 rounded-xl text-sm">Generar Reporte</button>
+        </div>
+
+        <div id="academic-content" class="space-y-6"></div>
+      </div>
+
+      <!-- Attendance Report -->
+      <div id="section-attendance" class="hidden">
+        <div class="glass-card rounded-2xl p-4 mb-6 flex flex-wrap gap-3 items-end">
+          <div class="flex-1 min-w-[140px]"><label class="form-label">Grupo</label><select id="att-group" class="form-select"></select></div>
+          <div class="flex-1 min-w-[120px]"><label class="form-label">Desde</label><input id="att-start" type="date" class="input-field px-3 py-2.5 rounded-xl w-full"/></div>
+          <div class="flex-1 min-w-[120px]"><label class="form-label">Hasta</label><input id="att-end" type="date" class="input-field px-3 py-2.5 rounded-xl w-full"/></div>
+          <button onclick="loadAttReport()" class="btn-primary px-5 py-2.5 rounded-xl text-sm">Ver Reporte</button>
+        </div>
+
+        <div id="att-content" class="data-table-wrapper">
+          <div class="p-4 border-b border-[var(--border-color)]"><h2 class="font-display font-700 text-base">Reporte de Asistencias</h2></div>
+          <div class="overflow-x-auto">
+            <table class="data-table">
+              <thead><tr><th>Alumno</th><th class="text-center">Clases</th><th class="text-center">Presentes</th><th class="text-center">Ausentes</th><th class="text-center">Tardanzas</th><th class="text-center">Asistencia %</th></tr></thead>
+              <tbody id="att-report-tbody"><tr><td colspan="6" class="text-center py-8 text-[var(--text-tertiary)]">Selecciona grupo y fechas.</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+    </main>
+  </div>
+</div>
+
+<div id="toast-container"></div>
+<script src="../assets/js/theme.js"></script>
+<script src="../assets/js/api.js"></script>
+<script src="../assets/js/dashboard-shell.js"></script>
+<script>
+(async () => {
+  const ctx = await DashboardShell.init('Reportes', 'reports');
+  if (!ctx) return;
+
+  const res = await API.get('/groups');
+  const groups = res?.data?.data || [];
+  const sel = document.getElementById('att-group');
+  if (sel) sel.innerHTML = groups.map(g => `<option value="${g.id}">${g.name}</option>`).join('');
+
+  const today = new Date();
+  const firstDay = new Date(today.getFullYear(), today.getMonth(), 1).toISOString().split('T')[0];
+  if (document.getElementById('att-start')) document.getElementById('att-start').value = firstDay;
+  if (document.getElementById('att-end')) document.getElementById('att-end').value = today.toISOString().split('T')[0];
+
+  await loadAcademic();
+})();
+
+function showTab(tab) {
+  ['academic','attendance'].forEach(t => {
+    document.getElementById(`section-${t}`).classList.toggle('hidden', t !== tab);
+    document.getElementById(`tab-${t}`).classList.toggle('active', t === tab);
+  });
+}
+
+async function loadAcademic() {
+  const year = document.getElementById('ac-year').value;
+  const period = document.getElementById('ac-period').value;
+  const res = await API.get('/reports/academic', { year, period });
+  if (!res?.ok) { Toast.error('Error al generar reporte.'); return; }
+  const { summary, topStudents } = res.data.data;
+  const cont = document.getElementById('academic-content');
+
+  // Group summary cards
+  const summaryHtml = summary.length ? `
+    <div class="data-table-wrapper">
+      <div class="p-4 border-b border-[var(--border-color)] flex items-center justify-between">
+        <h2 class="font-display font-700 text-base">Resumen por Grupo</h2>
+        <span class="badge badge-info">Período ${period} / ${year}</span>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="data-table">
+          <thead><tr><th>Grupo</th><th class="text-center">Alumnos</th><th class="text-center">Promedio</th><th class="text-center">Aprobados</th><th class="text-center">Reprobados</th><th class="text-center">Pendientes</th></tr></thead>
+          <tbody>
+            ${summary.map(s => `<tr>
+              <td class="font-600">${s.group_name}</td>
+              <td class="text-center">${s.students}</td>
+              <td class="text-center font-display font-700 text-lg ${parseFloat(s.avg_score)>=7?'grade-good':parseFloat(s.avg_score)>=6?'grade-regular':'grade-fail'}">${s.avg_score||'—'}</td>
+              <td class="text-center"><span class="badge badge-success">${s.passed}</span></td>
+              <td class="text-center"><span class="badge badge-danger">${s.failed}</span></td>
+              <td class="text-center"><span class="badge badge-warning">${s.pending}</span></td>
+            </tr>`).join('')}
+          </tbody>
+        </table>
+      </div>
+    </div>` : '<p class="text-center py-8 text-[var(--text-tertiary)]">No hay datos para este período.</p>';
+
+  // Top students
+  const topHtml = topStudents.length ? `
+    <div class="glass-card rounded-2xl p-6">
+      <h3 class="font-display font-700 text-base mb-4">🏆 Top 10 Alumnos del Período</h3>
+      <div class="space-y-3">
+        ${topStudents.map((s,i) => {
+          const w = Math.min(100, (s.avg/10)*100);
+          return `<div class="flex items-center gap-3">
+            <span class="font-display font-800 text-sm w-5 ${i===0?'rank-1':i===1?'rank-2':i===2?'rank-3':'text-[var(--text-secondary)]'}">${i===0?'🥇':i===1?'🥈':i===2?'🥉':`#${i+1}`}</span>
+            <span class="text-sm font-500 w-36 truncate">${s.name}</span>
+            <div class="flex-1 progress-bar"><div class="progress-fill" style="width:${w}%"></div></div>
+            <span class="font-display font-700 text-sm w-12 text-right ${parseFloat(s.avg)>=9?'grade-excellent':parseFloat(s.avg)>=7?'grade-good':'grade-regular'}">${s.avg}</span>
+            <span class="text-xs text-[var(--text-tertiary)] w-24 truncate">${s.group_name}</span>
+          </div>`;
+        }).join('')}
+      </div>
+    </div>` : '';
+
+  cont.innerHTML = summaryHtml + topHtml;
+  anime({ targets:'#academic-content > *', opacity:[0,1], translateY:[12,0], delay:anime.stagger(100), duration:400 });
+}
+
+async function loadAttReport() {
+  const tbody = document.getElementById('att-report-tbody');
+  tbody.innerHTML = '<tr><td colspan="6" class="text-center py-6"><div class="spinner mx-auto"></div></td></tr>';
+  const params = {
+    groupId: document.getElementById('att-group').value,
+    startDate: document.getElementById('att-start').value,
+    endDate: document.getElementById('att-end').value,
+  };
+  const res = await API.get('/reports/attendance-report', params);
+  if (!res?.ok) { Toast.error('Error.'); return; }
+  const data = res.data.data || [];
+  if (!data.length) { tbody.innerHTML = '<tr><td colspan="6" class="text-center py-8 text-[var(--text-tertiary)]">Sin registros.</td></tr>'; return; }
+  tbody.innerHTML = data.map(r => {
+    const pct = parseFloat(r.attendance_pct);
+    const cls = pct >= 85 ? 'grade-excellent' : pct >= 75 ? 'grade-good' : 'grade-fail';
+    return `<tr>
+      <td class="font-600 text-sm">${r.student_name}</td>
+      <td class="text-center">${r.total_classes}</td>
+      <td class="text-center text-green-400 font-600">${r.present}</td>
+      <td class="text-center text-red-400 font-600">${r.absent}</td>
+      <td class="text-center text-amber-400 font-600">${r.late}</td>
+      <td class="text-center font-display font-700 text-lg ${cls}">${pct}%</td>
+    </tr>`;
+  }).join('');
+  anime({ targets:'#att-report-tbody tr', opacity:[0,1], translateX:[-8,0], delay:anime.stagger(30), duration:250 });
+}
+</script>
+<style>
+.tab-btn { background: var(--bg-card); border: 1.5px solid var(--border-color); color: var(--text-secondary); cursor: pointer; }
+.tab-btn.active { background: linear-gradient(135deg,var(--color-primary),var(--color-secondary)); color: white; border-color: transparent; box-shadow: var(--shadow-primary); }
+.tab-btn:hover:not(.active) { background: var(--bg-hover); color: var(--text-primary); }
+</style>
+</body>
+</html>

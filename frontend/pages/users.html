@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="auto">
+<head>
+  <meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Usuarios — UniVex</title>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet"/>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/animejs/3.2.1/anime.min.js"></script>
+  <link rel="stylesheet" href="../assets/css/main.css"/>
+  <script>tailwind.config={darkMode:'class',theme:{extend:{fontFamily:{display:['Syne','sans-serif'],body:['DM Sans','sans-serif']}}}}</script>
+</head>
+<body class="font-body bg-[var(--bg-base)] text-[var(--text-primary)]">
+<div class="dashboard-layout">
+  <aside id="app-sidebar" class="sidebar"></aside>
+  <div id="sidebar-overlay" class="sidebar-overlay"></div>
+  <div class="main-content">
+    <header id="app-header" class="top-header"></header>
+    <main id="page-content" class="page-content">
+
+      <!-- Toolbar -->
+      <div class="glass-card rounded-2xl p-4 mb-6 flex flex-wrap gap-3 items-center">
+        <div class="search-input-wrapper flex-1 min-w-[200px]">
+          <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+          <input id="search" class="search-input" placeholder="Buscar por nombre, usuario o email..." oninput="debounceLoad()" />
+        </div>
+        <select id="filter-role" class="form-select w-40" onchange="loadUsers()">
+          <option value="">Todos los roles</option>
+          <option value="director">Director</option>
+          <option value="teacher">Profesor</option>
+          <option value="student">Alumno</option>
+          <option value="admin_staff">Administrativo</option>
+        </select>
+        <select id="filter-active" class="form-select w-36" onchange="loadUsers()">
+          <option value="">Todos</option>
+          <option value="true">Activos</option>
+          <option value="false">Inactivos</option>
+        </select>
+        <button onclick="openAddModal()" class="btn-primary px-5 py-2.5 rounded-xl text-sm whitespace-nowrap">+ Nuevo Usuario</button>
+      </div>
+
+      <!-- Stats chips -->
+      <div id="role-stats" class="flex flex-wrap gap-3 mb-5"></div>
+
+      <!-- Table -->
+      <div class="data-table-wrapper">
+        <div class="overflow-x-auto">
+          <table class="data-table">
+            <thead><tr>
+              <th>Usuario</th>
+              <th>Rol</th>
+              <th>Email</th>
+              <th>Teléfono</th>
+              <th class="text-center">Estado</th>
+              <th>Último acceso</th>
+              <th>Acciones</th>
+            </tr></thead>
+            <tbody id="users-tbody">
+              <tr><td colspan="7" class="text-center py-12"><div class="spinner mx-auto mb-2"></div><span class="text-[var(--text-tertiary)]">Cargando usuarios...</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <!-- Pagination -->
+        <div id="pagination" class="p-4 border-t border-[var(--border-color)] flex items-center justify-between flex-wrap gap-3">
+          <span id="pagination-info" class="text-sm text-[var(--text-secondary)]"></span>
+          <div class="flex gap-2" id="pagination-btns"></div>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<!-- Modal: Add/Edit User -->
+<div id="user-modal" class="modal-overlay">
+  <div class="modal-box p-6">
+    <div class="flex items-center justify-between mb-5">
+      <h3 id="modal-title" class="font-display font-700 text-lg">Nuevo Usuario</h3>
+      <button onclick="closeModal()" class="text-[var(--text-tertiary)] hover:text-[var(--text-primary)]">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <form id="user-form">
+      <input type="hidden" id="edit-user-id"/>
+      <div class="grid grid-cols-2 gap-4">
+        <div class="form-group">
+          <label class="form-label">Nombre(s)</label>
+          <input id="m-firstName" class="input-field w-full px-3 py-2.5 rounded-xl" placeholder="María" required/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Apellido(s)</label>
+          <input id="m-lastName" class="input-field w-full px-3 py-2.5 rounded-xl" placeholder="García" required/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Usuario</label>
+          <input id="m-username" class="input-field w-full px-3 py-2.5 rounded-xl" placeholder="mgarcia" required/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Email</label>
+          <input id="m-email" type="email" class="input-field w-full px-3 py-2.5 rounded-xl" placeholder="m@escuela.edu" required/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Rol</label>
+          <select id="m-role" class="form-select">
+            <option value="student">Alumno</option>
+            <option value="teacher">Profesor</option>
+            <option value="admin_staff">Administrativo</option>
+            <option value="director">Director</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Teléfono</label>
+          <input id="m-phone" class="input-field w-full px-3 py-2.5 rounded-xl" placeholder="+52 555 1234567"/>
+        </div>
+        <div class="form-group col-span-2" id="password-group">
+          <label class="form-label">Contraseña</label>
+          <input id="m-password" type="password" class="input-field w-full px-3 py-2.5 rounded-xl" placeholder="Mín. 8 chars, 1 mayús., 1 núm."/>
+          <p class="text-xs text-[var(--text-tertiary)] mt-1">Dejar en blanco para no cambiar (edición)</p>
+        </div>
+      </div>
+      <div class="flex gap-3 mt-4">
+        <button type="button" onclick="closeModal()" class="btn-secondary flex-1 py-2.5 rounded-xl text-sm">Cancelar</button>
+        <button type="submit" class="btn-primary flex-1 py-2.5 rounded-xl text-sm">Guardar</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Confirm deactivate modal -->
+<div id="confirm-modal" class="modal-overlay">
+  <div class="modal-box p-6 max-w-sm">
+    <div class="text-center">
+      <div class="w-14 h-14 rounded-full bg-red-500/10 flex items-center justify-center mx-auto mb-4">
+        <svg class="w-7 h-7 text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/></svg>
+      </div>
+      <h3 class="font-display font-700 text-lg mb-2">¿Desactivar usuario?</h3>
+      <p id="confirm-msg" class="text-sm text-[var(--text-secondary)] mb-5">Esta acción desactivará al usuario del sistema.</p>
+      <div class="flex gap-3">
+        <button onclick="closeConfirm()" class="btn-secondary flex-1 py-2.5 rounded-xl text-sm">Cancelar</button>
+        <button id="confirm-btn" class="btn-primary flex-1 py-2.5 rounded-xl text-sm bg-gradient-to-r from-red-500 to-red-700">Desactivar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="toast-container"></div>
+<script src="../assets/js/theme.js"></script>
+<script src="../assets/js/api.js"></script>
+<script src="../assets/js/dashboard-shell.js"></script>
+<script>
+let currentUser, page = 1, totalPages = 1;
+let debounceTimer;
+
+function debounceLoad() {
+  clearTimeout(debounceTimer);
+  debounceTimer = setTimeout(loadUsers, 350);
+}
+
+(async () => {
+  const ctx = await DashboardShell.init('Gestión de Usuarios', 'users');
+  if (!ctx) return;
+  currentUser = ctx.user;
+
+  // Superuser can also see superuser role
+  if (currentUser.role === 'superuser') {
+    document.getElementById('filter-role').innerHTML += '<option value="superuser">Superadmin</option>';
+    document.getElementById('m-role').innerHTML += '<option value="superuser">Superadmin</option>';
+  }
+
+  await loadUsers();
+  anime({ targets: '.data-table-wrapper', opacity:[0,1], translateY:[16,0], duration:500, easing:'easeOutExpo' });
+})();
+
+async function loadUsers() {
+  const tbody = document.getElementById('users-tbody');
+  tbody.innerHTML = '<tr><td colspan="7" class="text-center py-8"><div class="spinner mx-auto"></div></td></tr>';
+
+  const params = { page, limit: 20 };
+  const search = document.getElementById('search').value.trim();
+  const role = document.getElementById('filter-role').value;
+  const active = document.getElementById('filter-active').value;
+  if (search) params.search = search;
+  if (role) params.role = role;
+  if (active !== '') params.active = active;
+
+  const res = await API.get('/users', params);
+  if (!res?.ok) { Toast.error('Error al cargar usuarios.'); return; }
+
+  const { data: users, total } = res.data;
+  totalPages = Math.ceil(total / 20);
+
+  // Role stats
+  const roleCount = {};
+  users.forEach(u => { roleCount[u.role] = (roleCount[u.role]||0)+1; });
+  const roleColors = { superuser:'badge-danger', director:'badge-purple', teacher:'badge-info', student:'badge-success', admin_staff:'badge-warning' };
+  const roleLabels = { superuser:'Superadmin', director:'Director', teacher:'Profesor', student:'Alumno', admin_staff:'Administrativo' };
+  document.getElementById('role-stats').innerHTML = Object.entries(roleCount).map(([r,c]) =>
+    `<span class="badge ${roleColors[r]||'badge-info'}">${roleLabels[r]||r}: ${c}</span>`
+  ).join('');
+
+  document.getElementById('pagination-info').textContent = `${total} usuarios · Página ${page} de ${totalPages}`;
+  const pBtns = document.getElementById('pagination-btns');
+  pBtns.innerHTML = `
+    <button onclick="changePage(-1)" ${page<=1?'disabled':''} class="btn-secondary px-3 py-1.5 rounded-lg text-sm disabled:opacity-40">← Anterior</button>
+    <button onclick="changePage(1)" ${page>=totalPages?'disabled':''} class="btn-secondary px-3 py-1.5 rounded-lg text-sm disabled:opacity-40">Siguiente →</button>`;
+
+  if (!users.length) {
+    tbody.innerHTML = '<tr><td colspan="7" class="text-center py-10 text-[var(--text-tertiary)]">No se encontraron usuarios.</td></tr>';
+    return;
+  }
+
+  tbody.innerHTML = users.map(u => {
+    const initials = `${(u.first_name||'?')[0]}${(u.last_name||'')[0]||''}`.toUpperCase();
+    const lastLogin = u.last_login ? new Date(u.last_login).toLocaleDateString('es-MX', {day:'2-digit',month:'short',year:'numeric'}) : 'Nunca';
+    const canDeactivate = currentUser.role === 'superuser' && u.id !== currentUser.id;
+    return `<tr>
+      <td>
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-full bg-gradient-to-br from-[var(--color-primary)] to-[var(--color-secondary)] flex items-center justify-center text-white text-xs font-700 flex-shrink-0 overflow-hidden">
+            ${u.avatar ? `<img src="${u.avatar}" class="w-full h-full object-cover" />` : initials}
+          </div>
+          <div>
+            <p class="font-600 text-sm">${u.first_name} ${u.last_name}</p>
+            <p class="text-xs text-[var(--text-tertiary)]">@${u.username}</p>
+          </div>
+        </div>
+      </td>
+      <td><span class="badge ${roleColors[u.role]||'badge-info'}">${roleLabels[u.role]||u.role}</span></td>
+      <td class="text-sm text-[var(--text-secondary)]">${u.email}</td>
+      <td class="text-sm text-[var(--text-secondary)]">${u.phone||'—'}</td>
+      <td class="text-center">
+        <span class="badge ${u.is_active?'badge-success':'badge-danger'}">${u.is_active?'Activo':'Inactivo'}</span>
+      </td>
+      <td class="text-sm text-[var(--text-secondary)]">${lastLogin}</td>
+      <td>
+        <div class="flex gap-2">
+          <button onclick="openEditModal(${JSON.stringify(u).replace(/"/g,'&quot;')})" class="text-xs px-3 py-1.5 rounded-lg bg-[var(--bg-hover)] hover:bg-[var(--color-primary)]/10 text-[var(--text-secondary)] hover:text-[var(--color-primary)] transition-all">Editar</button>
+          ${canDeactivate && u.is_active ? `<button onclick="confirmDeactivate('${u.id}','${u.first_name} ${u.last_name}')" class="text-xs px-3 py-1.5 rounded-lg bg-red-500/10 text-red-400 hover:bg-red-500/20 transition-all">Desactivar</button>` : ''}
+        </div>
+      </td>
+    </tr>`;
+  }).join('');
+
+  anime({ targets:'#users-tbody tr', opacity:[0,1], translateX:[-8,0], delay:anime.stagger(30), duration:300, easing:'easeOutQuad' });
+}
+
+function changePage(dir) {
+  page = Math.max(1, Math.min(totalPages, page + dir));
+  loadUsers();
+}
+
+function openAddModal() {
+  document.getElementById('modal-title').textContent = 'Nuevo Usuario';
+  document.getElementById('user-form').reset();
+  document.getElementById('edit-user-id').value = '';
+  document.getElementById('m-password').required = true;
+  document.getElementById('user-modal').classList.add('open');
+}
+
+function openEditModal(user) {
+  document.getElementById('modal-title').textContent = 'Editar Usuario';
+  document.getElementById('edit-user-id').value = user.id;
+  document.getElementById('m-firstName').value = user.first_name;
+  document.getElementById('m-lastName').value = user.last_name;
+  document.getElementById('m-username').value = user.username;
+  document.getElementById('m-email').value = user.email;
+  document.getElementById('m-phone').value = user.phone || '';
+  document.getElementById('m-role').value = user.role;
+  document.getElementById('m-password').required = false;
+  document.getElementById('m-password').value = '';
+  document.getElementById('user-modal').classList.add('open');
+}
+
+function closeModal() { document.getElementById('user-modal').classList.remove('open'); }
+
+function confirmDeactivate(id, name) {
+  document.getElementById('confirm-msg').textContent = `¿Desactivar a ${name}? No podrá iniciar sesión.`;
+  document.getElementById('confirm-btn').onclick = async () => {
+    const res = await API.delete(`/users/${id}`);
+    if (res?.ok) { Toast.success('Usuario desactivado.'); closeConfirm(); loadUsers(); }
+    else Toast.error(res?.data?.message||'Error.');
+  };
+  document.getElementById('confirm-modal').classList.add('open');
+}
+function closeConfirm() { document.getElementById('confirm-modal').classList.remove('open'); }
+
+document.getElementById('user-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const id = document.getElementById('edit-user-id').value;
+  const body = {
+    firstName: document.getElementById('m-firstName').value,
+    lastName: document.getElementById('m-lastName').value,
+    username: document.getElementById('m-username').value,
+    email: document.getElementById('m-email').value,
+    role: document.getElementById('m-role').value,
+    phone: document.getElementById('m-phone').value,
+    password: document.getElementById('m-password').value,
+  };
+  let res;
+  if (id) {
+    res = await API.put(`/users/${id}`, body);
+  } else {
+    if (!body.password) { Toast.error('La contraseña es requerida.'); return; }
+    res = await API.post('/users', body);
+  }
+  if (res?.ok) { Toast.success(id?'Usuario actualizado.':'Usuario creado.'); closeModal(); loadUsers(); }
+  else Toast.error(res?.data?.message||'Error al guardar usuario.');
+});
+</script>
+</body>
+</html>

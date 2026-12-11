@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="auto">
+<head>
+  <meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Calificaciones — UniVex</title>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/animejs/3.2.1/anime.min.js"></script>
+  <link rel="stylesheet" href="../assets/css/main.css" />
+  <script>tailwind.config={darkMode:'class',theme:{extend:{fontFamily:{display:['Syne','sans-serif'],body:['DM Sans','sans-serif']}}}}</script>
+</head>
+<body class="font-body bg-[var(--bg-base)] text-[var(--text-primary)]">
+<div class="dashboard-layout">
+  <aside id="app-sidebar" class="sidebar"></aside>
+  <div id="sidebar-overlay" class="sidebar-overlay"></div>
+  <div class="main-content">
+    <header id="app-header" class="top-header"></header>
+    <main id="page-content" class="page-content">
+
+      <!-- Filters -->
+      <div class="glass-card rounded-2xl p-4 mb-6 flex flex-wrap gap-3 items-end">
+        <div class="flex-1 min-w-[140px]">
+          <label class="form-label">Grupo</label>
+          <select id="filter-group" class="form-select"></select>
+        </div>
+        <div class="flex-1 min-w-[140px]">
+          <label class="form-label">Materia</label>
+          <select id="filter-subject" class="form-select"><option value="">Todas</option></select>
+        </div>
+        <div class="flex-1 min-w-[120px]">
+          <label class="form-label">Parcial</label>
+          <select id="filter-partial" class="form-select">
+            <option value="">Todos</option>
+            <option value="1">1er Parcial</option>
+            <option value="2">2do Parcial</option>
+            <option value="3">3er Parcial</option>
+            <option value="4">4to Parcial</option>
+          </select>
+        </div>
+        <button onclick="loadGrades()" class="btn-primary px-5 py-2.5 rounded-xl text-sm">Filtrar</button>
+        <button id="btn-add-grade" class="btn-secondary px-5 py-2.5 rounded-xl text-sm font-600">+ Agregar</button>
+      </div>
+
+      <!-- Table -->
+      <div class="data-table-wrapper">
+        <div class="p-4 border-b border-[var(--border-color)] flex items-center justify-between">
+          <h2 class="font-display font-700 text-base text-[var(--text-primary)]">Registro de Calificaciones</h2>
+          <div id="grade-count" class="text-sm text-[var(--text-secondary)]"></div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="data-table">
+            <thead><tr>
+              <th>Alumno</th>
+              <th>Materia</th>
+              <th>Grupo</th>
+              <th class="text-center">Parcial</th>
+              <th class="text-center">Calificación</th>
+              <th class="text-center">Final</th>
+              <th class="text-center">Estado</th>
+              <th>Acciones</th>
+            </tr></thead>
+            <tbody id="grades-tbody">
+              <tr><td colspan="8" class="text-center py-12 text-[var(--text-tertiary)]">
+                <div class="flex flex-col items-center gap-2">
+                  <div class="spinner"></div>
+                  <span>Cargando calificaciones...</span>
+                </div>
+              </td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<!-- Modal: Add/Edit Grade -->
+<div id="grade-modal" class="modal-overlay">
+  <div class="modal-box p-6">
+    <div class="flex items-center justify-between mb-5">
+      <h3 class="font-display font-700 text-lg">Registrar Calificación</h3>
+      <button onclick="closeModal()" class="text-[var(--text-tertiary)] hover:text-[var(--text-primary)]">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <form id="grade-form">
+      <div class="grid grid-cols-2 gap-4 mb-4">
+        <div class="form-group col-span-2">
+          <label class="form-label">Alumno</label>
+          <select id="m-student" class="form-select"></select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Materia</label>
+          <select id="m-subject" class="form-select"></select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Grupo</label>
+          <select id="m-group" class="form-select"></select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Parcial</label>
+          <select id="m-partial" class="form-select">
+            <option value="1">1er Parcial</option>
+            <option value="2">2do Parcial</option>
+            <option value="3">3er Parcial</option>
+            <option value="4">4to Parcial</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Calificación (0-10)</label>
+          <input id="m-score" type="number" min="0" max="10" step="0.1" class="input-field w-full px-3 py-2.5 rounded-xl" placeholder="Ej: 8.5" />
+        </div>
+        <div class="form-group col-span-2">
+          <label class="form-label">Observaciones</label>
+          <textarea id="m-comments" class="form-textarea" placeholder="Comentarios opcionales..."></textarea>
+        </div>
+      </div>
+      <div class="flex gap-3">
+        <button type="button" onclick="closeModal()" class="btn-secondary flex-1 py-2.5 rounded-xl text-sm">Cancelar</button>
+        <button type="submit" class="btn-primary flex-1 py-2.5 rounded-xl text-sm">Guardar</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div id="toast-container"></div>
+<script src="../assets/js/theme.js"></script>
+<script src="../assets/js/api.js"></script>
+<script src="../assets/js/dashboard-shell.js"></script>
+<script>
+let currentUser, allGroups = [], allSubjects = [], allStudents = [];
+
+(async () => {
+  const ctx = await DashboardShell.init('Calificaciones', 'grades');
+  if (!ctx) return;
+  currentUser = ctx.user;
+
+  // Load groups and subjects
+  const [grRes, subRes, stuRes] = await Promise.all([
+    API.get('/groups'),
+    API.get('/subjects'),
+    ['superuser','director','teacher','admin_staff'].includes(currentUser.role) ? API.get('/students') : Promise.resolve(null)
+  ]);
+
+  allGroups = grRes?.data?.data || [];
+  allSubjects = subRes?.data?.data || [];
+  allStudents = stuRes?.data?.data || [];
+
+  // Populate filters
+  const gSel = document.getElementById('filter-group');
+  gSel.innerHTML = '<option value="">Todos los grupos</option>' + allGroups.map(g => `<option value="${g.id}">${g.name}</option>`).join('');
+
+  const sSel = document.getElementById('filter-subject');
+  sSel.innerHTML = '<option value="">Todas</option>' + allSubjects.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
+
+  // Hide add button for non-teachers
+  if (!['teacher','superuser','director'].includes(currentUser.role)) {
+    document.getElementById('btn-add-grade').style.display = 'none';
+  }
+
+  document.getElementById('btn-add-grade').addEventListener('click', openAddModal);
+
+  await loadGrades();
+})();
+
+async function loadGrades() {
+  const tbody = document.getElementById('grades-tbody');
+  tbody.innerHTML = '<tr><td colspan="8" class="text-center py-8"><div class="spinner mx-auto"></div></td></tr>';
+
+  const params = {};
+  const gv = document.getElementById('filter-group').value;
+  const sv = document.getElementById('filter-subject').value;
+  const pv = document.getElementById('filter-partial').value;
+  if (gv) params.groupId = gv;
+  if (sv) params.subjectId = sv;
+  if (pv) params.partial = pv;
+
+  const res = await API.get('/grades', params);
+  if (!res?.ok) { Toast.error('Error al cargar calificaciones.'); return; }
+
+  const grades = res.data.data || [];
+  document.getElementById('grade-count').textContent = `${grades.length} registros`;
+
+  if (!grades.length) {
+    tbody.innerHTML = '<tr><td colspan="8" class="text-center py-10 text-[var(--text-tertiary)]">No hay calificaciones para los filtros seleccionados.</td></tr>';
+    return;
+  }
+
+  tbody.innerHTML = grades.map(g => {
+    const score = g.score !== null ? g.score : '—';
+    const final = g.final_score !== null ? g.final_score : '—';
+    const gradeClass = g.final_score >= 9 ? 'grade-excellent' : g.final_score >= 7 ? 'grade-good' : g.final_score >= 6 ? 'grade-regular' : 'grade-fail';
+    const validated = g.validated_at ? '<span class="badge badge-success">✓ Validada</span>' : '<span class="badge badge-warning">Pendiente</span>';
+    return `<tr>
+      <td><div class="flex items-center gap-2">
+        <div class="w-7 h-7 rounded-full bg-gradient-to-br from-[var(--color-primary)] to-[var(--color-secondary)] flex items-center justify-center text-white text-xs font-700">${(g.student_name||'?')[0]}</div>
+        <span class="text-sm font-500">${g.student_name||'—'}</span>
+      </div></td>
+      <td><span class="text-sm">${g.subject_name||'—'}</span><br/><span class="text-xs text-[var(--text-tertiary)]">${g.subject_code||''}</span></td>
+      <td class="text-sm text-[var(--text-secondary)]">${g.group_name||'—'}</td>
+      <td class="text-center"><span class="badge badge-info">${g.partial}°</span></td>
+      <td class="text-center font-700 text-lg">${score}</td>
+      <td class="text-center font-display font-800 text-xl ${gradeClass}">${final}</td>
+      <td class="text-center">${validated}</td>
+      <td>
+        ${['admin_staff','director','superuser'].includes(currentUser.role) && !g.validated_at
+          ? `<button onclick="validateGrade('${g.id}')" class="text-xs px-3 py-1 rounded-lg bg-green-500/10 text-green-500 hover:bg-green-500/20 transition-colors">Validar</button>`
+          : ''}
+      </td>
+    </tr>`;
+  }).join('');
+
+  anime({ targets: '#grades-tbody tr', opacity: [0,1], translateX: [-8,0], delay: anime.stagger(30), duration: 300, easing: 'easeOutQuad' });
+}
+
+async function validateGrade(id) {
+  const res = await API.patch(`/grades/${id}/validate`);
+  if (res?.ok) { Toast.success('Calificación validada.'); loadGrades(); }
+  else Toast.error(res?.data?.message || 'Error al validar.');
+}
+
+function openAddModal() {
+  // Populate modal selects
+  document.getElementById('m-group').innerHTML = allGroups.map(g => `<option value="${g.id}">${g.name}</option>`).join('');
+  document.getElementById('m-subject').innerHTML = allSubjects.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
+  document.getElementById('m-student').innerHTML = allStudents.map(s => `<option value="${s.id}">${s.first_name} ${s.last_name}</option>`).join('');
+  document.getElementById('grade-modal').classList.add('open');
+}
+
+function closeModal() { document.getElementById('grade-modal').classList.remove('open'); }
+
+document.getElementById('grade-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const score = parseFloat(document.getElementById('m-score').value);
+  if (isNaN(score) || score < 0 || score > 10) { Toast.error('Calificación inválida (0-10).'); return; }
+  const body = {
+    studentId: document.getElementById('m-student').value,
+    subjectId: document.getElementById('m-subject').value,
+    groupId: document.getElementById('m-group').value,
+    partial: parseInt(document.getElementById('m-partial').value),
+    score,
+    comments: document.getElementById('m-comments').value,
+    period: '2024-A', year: '2024',
+  };
+  const res = await API.post('/grades', body);
+  if (res?.ok) { Toast.success('Calificación guardada.'); closeModal(); loadGrades(); }
+  else Toast.error(res?.data?.message || 'Error al guardar.');
+});
+</script>
+</body>
+</html>

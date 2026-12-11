@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="auto">
+<head>
+  <meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Alumnos — UniVex</title>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet"/>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/animejs/3.2.1/anime.min.js"></script>
+  <link rel="stylesheet" href="../assets/css/main.css"/>
+  <script>tailwind.config={darkMode:'class',theme:{extend:{fontFamily:{display:['Syne','sans-serif'],body:['DM Sans','sans-serif']}}}}</script>
+</head>
+<body class="font-body bg-[var(--bg-base)] text-[var(--text-primary)]">
+<div class="dashboard-layout">
+  <aside id="app-sidebar" class="sidebar"></aside>
+  <div id="sidebar-overlay" class="sidebar-overlay"></div>
+  <div class="main-content">
+    <header id="app-header" class="top-header"></header>
+    <main id="page-content" class="page-content">
+      <!-- Toolbar -->
+      <div class="glass-card rounded-2xl p-4 mb-6 flex flex-wrap gap-3 items-center">
+        <div class="search-input-wrapper flex-1 min-w-[200px]">
+          <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+          <input id="search" class="search-input" placeholder="Buscar alumno..." oninput="debounceLoad()"/>
+        </div>
+        <select id="filter-group" class="form-select w-44" onchange="loadStudents()">
+          <option value="">Todos los grupos</option>
+        </select>
+        <button onclick="openProfileModal(null)" class="btn-primary px-5 py-2.5 rounded-xl text-sm whitespace-nowrap">+ Registrar Alumno</button>
+      </div>
+
+      <!-- Cards grid -->
+      <div id="students-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+        <div class="stat-card animate-pulse h-40"></div>
+        <div class="stat-card animate-pulse h-40"></div>
+        <div class="stat-card animate-pulse h-40"></div>
+        <div class="stat-card animate-pulse h-40"></div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<!-- Student Profile Modal -->
+<div id="profile-modal" class="modal-overlay">
+  <div class="modal-box" style="max-width:700px">
+    <div class="p-6 border-b border-[var(--border-color)] flex items-center justify-between">
+      <h3 class="font-display font-700 text-lg" id="profile-modal-title">Perfil del Alumno</h3>
+      <button onclick="closeModal()" class="text-[var(--text-tertiary)] hover:text-[var(--text-primary)]">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <div id="profile-content" class="p-6">
+      <div class="flex justify-center py-8"><div class="spinner"></div></div>
+    </div>
+  </div>
+</div>
+
+<div id="toast-container"></div>
+<script src="../assets/js/theme.js"></script>
+<script src="../assets/js/api.js"></script>
+<script src="../assets/js/dashboard-shell.js"></script>
+<script>
+let currentUser;
+let debounceTimer;
+function debounceLoad() { clearTimeout(debounceTimer); debounceTimer = setTimeout(loadStudents, 350); }
+
+(async () => {
+  const ctx = await DashboardShell.init('Alumnos', 'students');
+  if (!ctx) return;
+  currentUser = ctx.user;
+
+  const grRes = await API.get('/groups');
+  const groups = grRes?.data?.data || [];
+  const sel = document.getElementById('filter-group');
+  groups.forEach(g => { sel.innerHTML += `<option value="${g.id}">${g.name}</option>`; });
+
+  await loadStudents();
+})();
+
+async function loadStudents() {
+  const grid = document.getElementById('students-grid');
+  const params = {};
+  const search = document.getElementById('search').value.trim();
+  const groupId = document.getElementById('filter-group').value;
+  if (search) params.search = search;
+  if (groupId) params.groupId = groupId;
+
+  const res = await API.get('/students', params);
+  if (!res?.ok) { Toast.error('Error al cargar alumnos.'); return; }
+  const students = res.data.data || [];
+
+  if (!students.length) {
+    grid.innerHTML = '<div class="col-span-full text-center py-16 text-[var(--text-tertiary)]"><p class="text-4xl mb-3">🎓</p><p>No se encontraron alumnos.</p></div>';
+    return;
+  }
+
+  grid.innerHTML = students.map(s => {
+    const initials = `${(s.first_name||'?')[0]}${(s.last_name||'')[0]||''}`.toUpperCase();
+    const statusColor = s.enrollment_status === 'active' ? 'badge-success' : s.enrollment_status === 'suspended' ? 'badge-danger' : 'badge-warning';
+    const statusLabel = { active:'Activo', inactive:'Inactivo', graduated:'Graduado', suspended:'Suspendido' }[s.enrollment_status] || s.enrollment_status || '—';
+    return `
+      <div class="glass-card rounded-2xl p-5 cursor-pointer hover:shadow-lg hover:-translate-y-1 transition-all duration-200 group" onclick="openProfileModal('${s.id}')">
+        <div class="flex items-start justify-between mb-3">
+          <div class="w-12 h-12 rounded-xl bg-gradient-to-br from-[var(--color-primary)] to-[var(--color-secondary)] flex items-center justify-center text-white font-display font-700 text-base overflow-hidden">
+            ${s.avatar ? `<img src="${s.avatar}" class="w-full h-full object-cover"/>` : initials}
+          </div>
+          <span class="badge ${statusColor} text-[10px]">${statusLabel}</span>
+        </div>
+        <h4 class="font-display font-700 text-sm text-[var(--text-primary)] group-hover:text-[var(--color-primary)] transition-colors">${s.first_name} ${s.last_name}</h4>
+        <p class="text-xs text-[var(--text-tertiary)] mt-0.5">@${s.username}</p>
+        <div class="mt-3 pt-3 border-t border-[var(--border-color)] space-y-1">
+          ${s.group_name ? `<p class="text-xs text-[var(--text-secondary)]">📚 ${s.group_name}</p>` : ''}
+          ${s.career_name ? `<p class="text-xs text-[var(--text-tertiary)] truncate">${s.career_name}</p>` : ''}
+        </div>
+        <button class="mt-3 w-full text-xs py-1.5 rounded-lg bg-[var(--bg-hover)] text-[var(--text-secondary)] group-hover:bg-[var(--color-primary)]/10 group-hover:text-[var(--color-primary)] transition-all">Ver Perfil Completo →</button>
+      </div>`;
+  }).join('');
+
+  anime({ targets:'#students-grid > div', opacity:[0,1], translateY:[16,0], delay:anime.stagger(50), duration:400, easing:'easeOutQuad' });
+}
+
+async function openProfileModal(studentId) {
+  const modal = document.getElementById('profile-modal');
+  const content = document.getElementById('profile-content');
+  modal.classList.add('open');
+
+  if (!studentId) {
+    document.getElementById('profile-modal-title').textContent = 'Registrar Nuevo Alumno';
+    content.innerHTML = renderRegisterForm();
+    return;
+  }
+
+  document.getElementById('profile-modal-title').textContent = 'Perfil del Alumno';
+  content.innerHTML = '<div class="flex justify-center py-8"><div class="spinner"></div></div>';
+
+  const res = await API.get(`/students/${studentId}/profile`);
+  if (!res?.ok) { content.innerHTML = '<p class="text-center text-red-400 py-8">Error al cargar perfil.</p>'; return; }
+
+  const { user: u, enrollment, grades, attendance, conducts, citations } = res.data.data;
+  const initials = `${(u.first_name||'?')[0]}${(u.last_name||'')[0]||''}`.toUpperCase();
+
+  // Group attendance by subject
+  const attMap = {};
+  attendance.forEach(a => {
+    if (!attMap[a.subject_name]) attMap[a.subject_name] = { present:0, absent:0, late:0, justified:0 };
+    attMap[a.subject_name][a.status] = (attMap[a.subject_name][a.status]||0) + a.count;
+  });
+
+  // Group grades by subject
+  const gradeMap = {};
+  grades.forEach(g => {
+    if (!gradeMap[g.subject_name]) gradeMap[g.subject_name] = { partials:{}, final: null };
+    gradeMap[g.subject_name].partials[g.partial] = g.score;
+    if (g.final_score !== null) gradeMap[g.subject_name].final = g.final_score;
+  });
+
+  content.innerHTML = `
+    <!-- Header -->
+    <div class="flex items-center gap-4 mb-6 pb-5 border-b border-[var(--border-color)]">
+      <div class="w-16 h-16 rounded-2xl bg-gradient-to-br from-[var(--color-primary)] to-[var(--color-secondary)] flex items-center justify-center text-white font-display font-800 text-xl overflow-hidden flex-shrink-0">
+        ${u.avatar ? `<img src="${u.avatar}" class="w-full h-full object-cover"/>` : initials}
+      </div>
+      <div class="flex-1 min-w-0">
+        <h4 class="font-display font-800 text-xl text-[var(--text-primary)]">${u.first_name} ${u.last_name}</h4>
+        <p class="text-sm text-[var(--text-secondary)]">@${u.username} · ${u.email}</p>
+        <div class="flex flex-wrap gap-2 mt-2">
+          ${enrollment ? `<span class="badge badge-info">${enrollment.group_name||'Sin grupo'}</span>` : ''}
+          ${enrollment ? `<span class="badge badge-purple">${enrollment.career_name||''}</span>` : ''}
+          ${enrollment ? `<span class="badge badge-success">Sem. ${enrollment.semester||'?'}</span>` : ''}
+        </div>
+      </div>
+    </div>
+
+    <!-- Grades table -->
+    <div class="mb-5">
+      <h5 class="font-display font-700 text-sm mb-3 flex items-center gap-2">📊 <span>Calificaciones</span></h5>
+      ${Object.keys(gradeMap).length ? `
+      <div class="overflow-x-auto rounded-xl border border-[var(--border-color)]">
+        <table class="data-table text-xs">
+          <thead><tr><th>Materia</th><th class="text-center">1°</th><th class="text-center">2°</th><th class="text-center">3°</th><th class="text-center">4°</th><th class="text-center font-800">Final</th></tr></thead>
+          <tbody>
+            ${Object.entries(gradeMap).map(([subj,data]) => {
+              const fc = data.final >= 9 ? 'grade-excellent' : data.final >= 7 ? 'grade-good' : data.final >= 6 ? 'grade-regular' : data.final !== null ? 'grade-fail' : '';
+              return `<tr>
+                <td class="font-600">${subj}</td>
+                ${[1,2,3,4].map(p => `<td class="text-center">${data.partials[p]??'—'}</td>`).join('')}
+                <td class="text-center font-display font-800 text-base ${fc}">${data.final??'—'}</td>
+              </tr>`;
+            }).join('')}
+          </tbody>
+        </table>
+      </div>` : '<p class="text-sm text-[var(--text-tertiary)]">Sin calificaciones registradas.</p>'}
+    </div>
+
+    <!-- Attendance summary -->
+    <div class="mb-5">
+      <h5 class="font-display font-700 text-sm mb-3 flex items-center gap-2">📅 <span>Asistencias por Materia</span></h5>
+      ${Object.keys(attMap).length ? `
+      <div class="space-y-2">
+        ${Object.entries(attMap).map(([subj,data]) => {
+          const total = (data.present||0)+(data.absent||0)+(data.late||0)+(data.justified||0);
+          const pct = total ? Math.round((data.present/total)*100) : 0;
+          return `<div class="flex items-center gap-3">
+            <span class="text-xs font-500 w-32 truncate text-[var(--text-secondary)]">${subj}</span>
+            <div class="flex-1 progress-bar"><div class="progress-fill" style="width:${pct}%"></div></div>
+            <span class="text-xs font-700 w-12 text-right ${pct<75?'text-red-400':'text-green-400'}">${pct}%</span>
+            <span class="text-xs text-[var(--text-tertiary)] w-20">${data.absent||0} faltas</span>
+          </div>`;
+        }).join('')}
+      </div>` : '<p class="text-sm text-[var(--text-tertiary)]">Sin registro de asistencia.</p>'}
+    </div>
+
+    <!-- Conduct & Citations -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div>
+        <h5 class="font-display font-700 text-sm mb-3 flex items-center gap-2">🚩 <span>Conducta (${conducts.length})</span></h5>
+        ${conducts.length ? conducts.slice(0,3).map(c => `
+          <div class="p-2.5 rounded-lg bg-[var(--bg-hover)] mb-2 text-xs">
+            <div class="flex justify-between mb-1">
+              <span class="badge badge-${c.type==='commendation'?'success':c.severity==='high'||c.severity==='critical'?'danger':'warning'} text-[10px]">${c.type}</span>
+              <span class="text-[var(--text-tertiary)]">${c.date}</span>
+            </div>
+            <p class="text-[var(--text-secondary)] truncate">${c.description}</p>
+          </div>`).join('') : '<p class="text-xs text-[var(--text-tertiary)]">Sin reportes.</p>'}
+      </div>
+      <div>
+        <h5 class="font-display font-700 text-sm mb-3 flex items-center gap-2">📬 <span>Citatorios (${citations.length})</span></h5>
+        ${citations.length ? citations.slice(0,3).map(c => `
+          <div class="p-2.5 rounded-lg bg-[var(--bg-hover)] mb-2 text-xs">
+            <div class="flex justify-between mb-1">
+              <span class="badge badge-${c.status==='pending'?'warning':c.status==='attended'?'success':'danger'} text-[10px]">${c.status}</span>
+              <span class="text-[var(--text-tertiary)]">${c.citation_date}</span>
+            </div>
+            <p class="text-[var(--text-secondary)] truncate">${c.reason}</p>
+          </div>`).join('') : '<p class="text-xs text-[var(--text-tertiary)]">Sin citatorios.</p>'}
+      </div>
+    </div>`;
+}
+
+function renderRegisterForm() {
+  return `
+    <form id="register-student-form">
+      <div class="grid grid-cols-2 gap-4">
+        <div class="form-group"><label class="form-label">Nombre(s)</label><input id="rs-firstName" class="input-field w-full px-3 py-2.5 rounded-xl" required/></div>
+        <div class="form-group"><label class="form-label">Apellido(s)</label><input id="rs-lastName" class="input-field w-full px-3 py-2.5 rounded-xl" required/></div>
+        <div class="form-group"><label class="form-label">Usuario</label><input id="rs-username" class="input-field w-full px-3 py-2.5 rounded-xl" required/></div>
+        <div class="form-group"><label class="form-label">Email</label><input id="rs-email" type="email" class="input-field w-full px-3 py-2.5 rounded-xl" required/></div>
+        <div class="form-group col-span-2"><label class="form-label">Contraseña temporal</label><input id="rs-password" type="password" class="input-field w-full px-3 py-2.5 rounded-xl" required/></div>
+        <div class="form-group"><label class="form-label">Teléfono</label><input id="rs-phone" class="input-field w-full px-3 py-2.5 rounded-xl"/></div>
+      </div>
+      <div class="flex gap-3 mt-4">
+        <button type="button" onclick="closeModal()" class="btn-secondary flex-1 py-2.5 rounded-xl text-sm">Cancelar</button>
+        <button type="submit" class="btn-primary flex-1 py-2.5 rounded-xl text-sm">Registrar Alumno</button>
+      </div>
+    </form>`;
+}
+
+document.addEventListener('submit', async (e) => {
+  if (e.target.id === 'register-student-form') {
+    e.preventDefault();
+    const body = {
+      firstName: document.getElementById('rs-firstName').value,
+      lastName: document.getElementById('rs-lastName').value,
+      username: document.getElementById('rs-username').value,
+      email: document.getElementById('rs-email').value,
+      password: document.getElementById('rs-password').value,
+      phone: document.getElementById('rs-phone').value,
+      role: 'student',
+    };
+    const res = await API.post('/users', body);
+    if (res?.ok) { Toast.success('Alumno registrado correctamente.'); closeModal(); loadStudents(); }
+    else Toast.error(res?.data?.message || 'Error al registrar alumno.');
+  }
+});
+
+function closeModal() { document.getElementById('profile-modal').classList.remove('open'); }
+</script>
+</body>
+</html>

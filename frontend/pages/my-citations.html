@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="auto">
+<head>
+  <meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Mis Citatorios — UniVex</title>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet"/>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/animejs/3.2.1/anime.min.js"></script>
+  <link rel="stylesheet" href="../assets/css/main.css"/>
+  <script>tailwind.config={darkMode:'class',theme:{extend:{fontFamily:{display:['Syne','sans-serif'],body:['DM Sans','sans-serif']}}}}</script>
+</head>
+<body class="font-body bg-[var(--bg-base)] text-[var(--text-primary)]">
+<div class="dashboard-layout">
+  <aside id="app-sidebar" class="sidebar"></aside>
+  <div id="sidebar-overlay" class="sidebar-overlay"></div>
+  <div class="main-content">
+    <header id="app-header" class="top-header"></header>
+    <main id="page-content" class="page-content">
+
+      <!-- Pending alert -->
+      <div id="pending-alert" class="hidden mb-5 p-4 rounded-2xl bg-amber-500/10 border border-amber-500/20 flex items-start gap-3">
+        <span class="text-xl flex-shrink-0">📬</span>
+        <div>
+          <p class="font-700 text-sm text-amber-500">Tienes citatorios pendientes</p>
+          <p id="pending-msg" class="text-sm text-[var(--text-secondary)] mt-0.5"></p>
+        </div>
+      </div>
+
+      <div id="citations-list" class="space-y-4">
+        <div class="glass-card rounded-2xl p-5 animate-pulse h-28"></div>
+        <div class="glass-card rounded-2xl p-5 animate-pulse h-28"></div>
+      </div>
+    </main>
+  </div>
+</div>
+<div id="toast-container"></div>
+<script src="../assets/js/theme.js"></script>
+<script src="../assets/js/api.js"></script>
+<script src="../assets/js/dashboard-shell.js"></script>
+<script>
+(async () => {
+  const ctx = await DashboardShell.init('Mis Citatorios', 'my-citations');
+  if (!ctx) return;
+
+  const res = await API.get('/citations');
+  if (!res?.ok) { Toast.error('Error al cargar citatorios.'); return; }
+  const citations = res.data.data || [];
+
+  const pending = citations.filter(c=>c.status==='pending');
+  if (pending.length) {
+    document.getElementById('pending-alert').classList.remove('hidden');
+    document.getElementById('pending-msg').textContent = `${pending.length} citatorio(s) requieren tu atención. Asegúrate de notificar a tus padres o tutores.`;
+    anime({ targets:'#pending-alert', opacity:[0,1], translateY:[-8,0], duration:400, easing:'easeOutQuad' });
+  }
+
+  const list = document.getElementById('citations-list');
+  if (!citations.length) {
+    list.innerHTML = '<div class="text-center py-16"><p class="text-5xl mb-3">👍</p><p class="text-[var(--text-tertiary)]">No tienes citatorios registrados.</p></div>';
+    return;
+  }
+
+  const statusConfig = {
+    pending:    { icon:'📩', badge:'badge-warning', label:'Pendiente', border:'border-amber-500/20 bg-amber-500/5' },
+    attended:   { icon:'✅', badge:'badge-success', label:'Atendido',  border:'' },
+    missed:     { icon:'❌', badge:'badge-danger',  label:'No presentado', border:'border-red-500/20 bg-red-500/5' },
+    rescheduled:{ icon:'🔄', badge:'badge-info',   label:'Reprogramado', border:'' },
+  };
+
+  list.innerHTML = citations.map(c => {
+    const cfg = statusConfig[c.status] || { icon:'📋', badge:'badge-info', label:c.status, border:'' };
+    const dateObj = new Date(c.citation_date + 'T12:00:00');
+    const dateStr = dateObj.toLocaleDateString('es-MX', { weekday:'long', day:'numeric', month:'long', year:'numeric' });
+    const isPast = dateObj < new Date() && c.status==='pending';
+    return `
+    <div class="glass-card rounded-2xl p-6 border ${cfg.border||'border-[var(--border-color)]'} hover:shadow-md transition-all">
+      <div class="flex items-start gap-4 flex-wrap">
+        <span class="text-3xl flex-shrink-0">${cfg.icon}</span>
+        <div class="flex-1 min-w-0">
+          <div class="flex flex-wrap items-center gap-2 mb-3">
+            <span class="badge ${cfg.badge}">${cfg.label}</span>
+            ${isPast ? '<span class="badge badge-danger text-[10px]">⚠️ Fecha pasada</span>' : ''}
+          </div>
+          <h4 class="font-display font-700 text-base text-[var(--text-primary)] mb-1">${c.reason}</h4>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3">
+            <div class="flex items-center gap-2 p-3 rounded-xl bg-[var(--bg-hover)]">
+              <span class="text-lg">📅</span>
+              <div>
+                <p class="text-xs text-[var(--text-tertiary)] font-600 uppercase tracking-wider">Fecha</p>
+                <p class="text-sm font-600 text-[var(--text-primary)] capitalize">${dateStr}</p>
+              </div>
+            </div>
+            ${c.citation_time ? `
+            <div class="flex items-center gap-2 p-3 rounded-xl bg-[var(--bg-hover)]">
+              <span class="text-lg">🕐</span>
+              <div>
+                <p class="text-xs text-[var(--text-tertiary)] font-600 uppercase tracking-wider">Hora</p>
+                <p class="text-sm font-600 text-[var(--text-primary)]">${c.citation_time}</p>
+              </div>
+            </div>` : ''}
+            ${c.location ? `
+            <div class="flex items-center gap-2 p-3 rounded-xl bg-[var(--bg-hover)]">
+              <span class="text-lg">📍</span>
+              <div>
+                <p class="text-xs text-[var(--text-tertiary)] font-600 uppercase tracking-wider">Lugar</p>
+                <p class="text-sm font-600 text-[var(--text-primary)]">${c.location}</p>
+              </div>
+            </div>` : ''}
+            <div class="flex items-center gap-2 p-3 rounded-xl bg-[var(--bg-hover)]">
+              <span class="text-lg">👤</span>
+              <div>
+                <p class="text-xs text-[var(--text-tertiary)] font-600 uppercase tracking-wider">Emitido por</p>
+                <p class="text-sm font-600 text-[var(--text-primary)]">${c.issued_by_name||'—'}</p>
+              </div>
+            </div>
+          </div>
+
+          ${c.notes ? `
+          <div class="mt-3 p-3 rounded-xl bg-[var(--bg-hover)] border-l-3 border-[var(--color-primary)]">
+            <p class="text-xs text-[var(--text-tertiary)] font-600 mb-1">NOTAS ADICIONALES</p>
+            <p class="text-sm text-[var(--text-secondary)]">${c.notes}</p>
+          </div>` : ''}
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+
+  anime({ targets:'#citations-list > div', opacity:[0,1], translateY:[12,0], delay:anime.stagger(80), duration:400, easing:'easeOutQuad' });
+})();
+</script>
+</body>
+</html>

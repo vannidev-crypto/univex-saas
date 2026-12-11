@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+  <meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Auditoría Global — UniVex Platform</title>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet"/>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/animejs/3.2.1/anime.min.js"></script>
+  <link rel="stylesheet" href="../assets/css/platform.css"/>
+  <script>tailwind.config={darkMode:'class',theme:{extend:{fontFamily:{display:['Syne','sans-serif'],body:['DM Sans','sans-serif']}}}}</script>
+</head>
+<body class="font-body">
+<div class="platform-layout">
+  <aside id="platform-sidebar" class="platform-sidebar"></aside>
+  <div id="sidebar-overlay" class="p-sidebar-overlay"></div>
+  <div class="platform-main">
+    <header id="platform-header" class="platform-header"></header>
+    <main id="page-content" class="platform-content">
+
+      <div class="p-card p-4 mb-6 flex flex-wrap gap-3 items-center">
+        <select id="filter-action" class="p-select w-44" onchange="loadAudit()">
+          <option value="">Todas las acciones</option>
+          <option value="CREATE_TENANT">Crear institución</option>
+          <option value="UPDATE_TENANT">Actualizar institución</option>
+          <option value="SUSPEND_TENANT">Suspender</option>
+          <option value="ACTIVATE_TENANT">Activar</option>
+          <option value="IMPERSONATE_TENANT">Impersonar</option>
+          <option value="SELF_REGISTER">Auto-registro</option>
+          <option value="UPDATE_SUBSCRIPTION">Suscripción</option>
+          <option value="DELETE_TENANT">Eliminar</option>
+        </select>
+        <button onclick="loadAudit()" class="p-btn p-btn-secondary text-sm">Filtrar</button>
+        <span id="audit-count" class="text-sm text-gray-500 ml-auto"></span>
+      </div>
+
+      <div class="p-table-wrapper">
+        <div class="p-5 border-b" style="border-color:var(--p-border)">
+          <h2 class="font-display font-700 text-base text-white flex items-center gap-2">🛡️ Log de Auditoría de Plataforma</h2>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="p-table">
+            <thead><tr>
+              <th>Admin</th>
+              <th>Acción</th>
+              <th>Institución</th>
+              <th>Detalles</th>
+              <th>IP</th>
+              <th>Fecha</th>
+            </tr></thead>
+            <tbody id="audit-tbody">
+              <tr><td colspan="6" class="text-center py-10 text-gray-500">Cargando...</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="p-4 border-t flex gap-2" style="border-color:var(--p-border)" id="audit-pagination"></div>
+      </div>
+    </main>
+  </div>
+</div>
+<div id="toast-container"></div>
+<script src="../assets/js/platform.js"></script>
+<script>
+let auditPage = 1;
+
+(async () => {
+  await PlatformShell.init('Auditoría Global', 'platform-audit');
+  await loadAudit();
+})();
+
+const actionConfig = {
+  CREATE_TENANT:       { icon:'🆕', color:'text-green-400' },
+  UPDATE_TENANT:       { icon:'✏️', color:'text-blue-400' },
+  SUSPEND_TENANT:      { icon:'🚫', color:'text-red-400' },
+  ACTIVATE_TENANT:     { icon:'✅', color:'text-green-400' },
+  DELETE_TENANT:       { icon:'🗑️', color:'text-red-500' },
+  IMPERSONATE_TENANT:  { icon:'👤', color:'text-amber-400' },
+  SELF_REGISTER:       { icon:'📝', color:'text-purple-400' },
+  UPDATE_SUBSCRIPTION: { icon:'💳', color:'text-indigo-400' },
+};
+
+async function loadAudit() {
+  const tbody = document.getElementById('audit-tbody');
+  tbody.innerHTML = '<tr><td colspan="6" class="text-center py-8 text-gray-500"><div class="inline-block w-5 h-5 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin"></div></td></tr>';
+
+  const params = { page: auditPage, limit: 40 };
+  const action = document.getElementById('filter-action').value;
+  if (action) params.action = action;
+
+  const res = await PlatformAPI.get('/platform/audit', params);
+  if (!res?.ok) { PToast.error('Error al cargar.'); return; }
+
+  const { data: logs, total } = res.data;
+  const totalPages = Math.ceil(total / 40);
+  document.getElementById('audit-count').textContent = `${total} registros`;
+
+  document.getElementById('audit-pagination').innerHTML = `
+    <button onclick="auditPage=Math.max(1,auditPage-1);loadAudit()" ${auditPage<=1?'disabled':''} class="p-btn p-btn-secondary text-xs disabled:opacity-40">← Ant.</button>
+    <span class="text-xs text-gray-500 px-3 self-center">Pág. ${auditPage}/${totalPages}</span>
+    <button onclick="auditPage=Math.min(${totalPages},auditPage+1);loadAudit()" ${auditPage>=totalPages?'disabled':''} class="p-btn p-btn-secondary text-xs disabled:opacity-40">Sig. →</button>`;
+
+  if (!logs.length) {
+    tbody.innerHTML = '<tr><td colspan="6" class="text-center py-10 text-gray-500">Sin registros de auditoría.</td></tr>';
+    return;
+  }
+
+  tbody.innerHTML = logs.map(l => {
+    const cfg = actionConfig[l.action] || { icon:'📋', color:'text-gray-400' };
+    return `<tr>
+      <td>
+        <div class="flex items-center gap-2">
+          <div class="w-7 h-7 rounded-full flex items-center justify-center text-white text-xs font-700" style="background:linear-gradient(135deg,#6366f1,#8b5cf6)">${(l.admin_name||'?')[0]}</div>
+          <div><p class="text-sm font-600 text-white">${l.admin_name||'Sistema'}</p></div>
+        </div>
+      </td>
+      <td><span class="text-sm font-600 ${cfg.color} flex items-center gap-1.5">${cfg.icon} ${l.action}</span></td>
+      <td>
+        ${l.tenant_name !== '—' ? `<a href="tenant-detail.html?id=${l.tenant_id}" class="text-sm text-indigo-400 hover:text-indigo-300 hover:underline">${l.tenant_name}</a>` : '<span class="text-sm text-gray-500">—</span>'}
+      </td>
+      <td class="text-xs text-gray-400 max-w-[200px] truncate">${l.details||'—'}</td>
+      <td class="text-xs font-mono text-gray-500">${l.ip_address||'—'}</td>
+      <td class="text-xs text-gray-400">${new Date(l.created_at).toLocaleString('es-MX')}</td>
+    </tr>`;
+  }).join('');
+
+  anime({ targets:'#audit-tbody tr', opacity:[0,1], delay:anime.stagger(20), duration:200 });
+}
+</script>
+</body>
+</html>

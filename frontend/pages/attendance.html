@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="auto">
+<head>
+  <meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Asistencias — UniVex</title>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet"/>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/animejs/3.2.1/anime.min.js"></script>
+  <link rel="stylesheet" href="../assets/css/main.css"/>
+  <script>tailwind.config={darkMode:'class',theme:{extend:{fontFamily:{display:['Syne','sans-serif'],body:['DM Sans','sans-serif']}}}}</script>
+</head>
+<body class="font-body bg-[var(--bg-base)] text-[var(--text-primary)]">
+<div class="dashboard-layout">
+  <aside id="app-sidebar" class="sidebar"></aside>
+  <div id="sidebar-overlay" class="sidebar-overlay"></div>
+  <div class="main-content">
+    <header id="app-header" class="top-header"></header>
+    <main id="page-content" class="page-content">
+
+      <!-- Filters -->
+      <div class="glass-card rounded-2xl p-4 mb-6 flex flex-wrap gap-3 items-end">
+        <div class="flex-1 min-w-[140px]">
+          <label class="form-label">Grupo</label>
+          <select id="filter-group" class="form-select"></select>
+        </div>
+        <div class="flex-1 min-w-[140px]">
+          <label class="form-label">Materia</label>
+          <select id="filter-subject" class="form-select"><option value="">Seleccionar</option></select>
+        </div>
+        <div class="flex-1 min-w-[130px]">
+          <label class="form-label">Fecha</label>
+          <input id="filter-date" type="date" class="input-field px-3 py-2.5 rounded-xl w-full"/>
+        </div>
+        <button onclick="loadAttendance()" class="btn-secondary px-5 py-2.5 rounded-xl text-sm">Ver Historial</button>
+        <button onclick="openAttendanceModal()" class="btn-primary px-5 py-2.5 rounded-xl text-sm">📋 Pasar Lista</button>
+      </div>
+
+      <!-- Summary cards -->
+      <div id="summary-cards" class="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-6 hidden">
+        <div class="stat-card text-center">
+          <div class="text-2xl font-display font-800 text-green-400" id="s-present">—</div>
+          <div class="text-xs text-[var(--text-secondary)] mt-1">Presentes</div>
+        </div>
+        <div class="stat-card text-center">
+          <div class="text-2xl font-display font-800 text-red-400" id="s-absent">—</div>
+          <div class="text-xs text-[var(--text-secondary)] mt-1">Ausentes</div>
+        </div>
+        <div class="stat-card text-center">
+          <div class="text-2xl font-display font-800 text-amber-400" id="s-late">—</div>
+          <div class="text-xs text-[var(--text-secondary)] mt-1">Tardanzas</div>
+        </div>
+        <div class="stat-card text-center">
+          <div class="text-2xl font-display font-800 text-blue-400" id="s-justified">—</div>
+          <div class="text-xs text-[var(--text-secondary)] mt-1">Justificadas</div>
+        </div>
+      </div>
+
+      <!-- Table -->
+      <div class="data-table-wrapper">
+        <div class="p-4 border-b border-[var(--border-color)] flex items-center justify-between">
+          <h2 class="font-display font-700 text-base">Historial de Asistencias</h2>
+          <span id="att-count" class="text-sm text-[var(--text-secondary)]"></span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="data-table">
+            <thead><tr>
+              <th>Alumno</th>
+              <th>Materia</th>
+              <th>Fecha</th>
+              <th class="text-center">Estado</th>
+              <th>Justificación</th>
+            </tr></thead>
+            <tbody id="att-tbody">
+              <tr><td colspan="5" class="text-center py-10 text-[var(--text-tertiary)]">Selecciona filtros para ver asistencias.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<!-- Pass List Modal -->
+<div id="list-modal" class="modal-overlay">
+  <div class="modal-box" style="max-width:660px">
+    <div class="p-5 border-b border-[var(--border-color)] flex items-center justify-between">
+      <h3 class="font-display font-700 text-base">Pasar Lista</h3>
+      <button onclick="closeListModal()" class="text-[var(--text-tertiary)] hover:text-[var(--text-primary)]">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <div class="p-5">
+      <div class="grid grid-cols-3 gap-3 mb-4">
+        <div>
+          <label class="form-label">Grupo</label>
+          <select id="list-group" class="form-select" onchange="loadListStudents()"></select>
+        </div>
+        <div>
+          <label class="form-label">Materia</label>
+          <select id="list-subject" class="form-select"></select>
+        </div>
+        <div>
+          <label class="form-label">Fecha</label>
+          <input id="list-date" type="date" class="input-field px-3 py-2 rounded-xl w-full"/>
+        </div>
+      </div>
+
+      <!-- Quick mark all buttons -->
+      <div class="flex gap-2 mb-4">
+        <button onclick="markAll('present')" class="text-xs px-3 py-1.5 rounded-lg bg-green-500/10 text-green-500 hover:bg-green-500/20 transition-colors font-600">✓ Todos Presentes</button>
+        <button onclick="markAll('absent')" class="text-xs px-3 py-1.5 rounded-lg bg-red-500/10 text-red-400 hover:bg-red-500/20 transition-colors font-600">✗ Todos Ausentes</button>
+      </div>
+
+      <div id="list-students" class="space-y-2 max-h-72 overflow-y-auto">
+        <p class="text-sm text-[var(--text-tertiary)] text-center py-4">Selecciona un grupo para ver los alumnos.</p>
+      </div>
+
+      <div class="flex gap-3 mt-5 pt-4 border-t border-[var(--border-color)]">
+        <button onclick="closeListModal()" class="btn-secondary flex-1 py-2.5 rounded-xl text-sm">Cancelar</button>
+        <button onclick="submitAttendance()" class="btn-primary flex-1 py-2.5 rounded-xl text-sm">Guardar Lista</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="toast-container"></div>
+<script src="../assets/js/theme.js"></script>
+<script src="../assets/js/api.js"></script>
+<script src="../assets/js/dashboard-shell.js"></script>
+<script>
+let currentUser, allGroups = [], allSubjects = [], listStudents = [];
+
+(async () => {
+  const ctx = await DashboardShell.init('Control de Asistencias', 'attendance');
+  if (!ctx) return;
+  currentUser = ctx.user;
+
+  const [grRes, subRes] = await Promise.all([API.get('/groups'), API.get('/subjects')]);
+  allGroups = grRes?.data?.data || [];
+  allSubjects = subRes?.data?.data || [];
+
+  // Set today's date
+  document.getElementById('filter-date').value = new Date().toISOString().split('T')[0];
+
+  const groupSel = document.getElementById('filter-group');
+  groupSel.innerHTML = '<option value="">Todos</option>' + allGroups.map(g => `<option value="${g.id}">${g.name}</option>`).join('');
+  const subjSel = document.getElementById('filter-subject');
+  subjSel.innerHTML = '<option value="">Todas</option>' + allSubjects.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
+})();
+
+async function loadAttendance() {
+  const tbody = document.getElementById('att-tbody');
+  tbody.innerHTML = '<tr><td colspan="5" class="text-center py-6"><div class="spinner mx-auto"></div></td></tr>';
+
+  const params = {};
+  const g = document.getElementById('filter-group').value;
+  const s = document.getElementById('filter-subject').value;
+  const d = document.getElementById('filter-date').value;
+  if (g) params.groupId = g;
+  if (s) params.subjectId = s;
+  if (d) { params.startDate = d; params.endDate = d; }
+
+  const res = await API.get('/attendance', params);
+  if (!res?.ok) { Toast.error('Error al cargar asistencias.'); return; }
+
+  const records = res.data.data || [];
+  const summary = res.data.summary || {};
+  document.getElementById('att-count').textContent = `${records.length} registros`;
+
+  // Summary
+  if (records.length) {
+    document.getElementById('summary-cards').classList.remove('hidden');
+    let p=0,a=0,l=0,j=0;
+    records.forEach(r => { if(r.status==='present')p++; else if(r.status==='absent')a++; else if(r.status==='late')l++; else if(r.status==='justified')j++; });
+    document.getElementById('s-present').textContent = p;
+    document.getElementById('s-absent').textContent = a;
+    document.getElementById('s-late').textContent = l;
+    document.getElementById('s-justified').textContent = j;
+    anime({ targets:'#summary-cards .stat-card', opacity:[0,1], translateY:[8,0], delay:anime.stagger(60), duration:300 });
+  }
+
+  if (!records.length) {
+    tbody.innerHTML = '<tr><td colspan="5" class="text-center py-10 text-[var(--text-tertiary)]">No hay registros de asistencia para los filtros seleccionados.</td></tr>';
+    return;
+  }
+
+  const statusMap = { present:['badge-success','Presente'], absent:['badge-danger','Ausente'], late:['badge-warning','Tardanza'], justified:['badge-info','Justificada'] };
+  tbody.innerHTML = records.map(r => {
+    const [cls, label] = statusMap[r.status] || ['badge-info', r.status];
+    return `<tr>
+      <td><div class="flex items-center gap-2">
+        <div class="w-7 h-7 rounded-full bg-gradient-to-br from-[var(--color-primary)] to-[var(--color-secondary)] flex items-center justify-center text-white text-xs font-700">${(r.student_name||'?')[0]}</div>
+        <span class="text-sm font-500">${r.student_name||'—'}</span>
+      </div></td>
+      <td class="text-sm text-[var(--text-secondary)]">${r.subject_name||'—'}</td>
+      <td class="text-sm text-[var(--text-secondary)]">${r.date}</td>
+      <td class="text-center"><span class="badge ${cls}">${label}</span></td>
+      <td class="text-sm text-[var(--text-tertiary)]">${r.justification||'—'}</td>
+    </tr>`;
+  }).join('');
+  anime({ targets:'#att-tbody tr', opacity:[0,1], translateX:[-8,0], delay:anime.stagger(25), duration:250 });
+}
+
+async function openAttendanceModal() {
+  const modal = document.getElementById('list-modal');
+  modal.classList.add('open');
+  document.getElementById('list-date').value = new Date().toISOString().split('T')[0];
+  document.getElementById('list-group').innerHTML = allGroups.map(g => `<option value="${g.id}">${g.name}</option>`).join('');
+  document.getElementById('list-subject').innerHTML = allSubjects.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
+  if (allGroups.length) loadListStudents();
+}
+
+async function loadListStudents() {
+  const groupId = document.getElementById('list-group').value;
+  if (!groupId) return;
+  const res = await API.get('/students', { groupId });
+  listStudents = res?.data?.data || [];
+  const cont = document.getElementById('list-students');
+  if (!listStudents.length) {
+    cont.innerHTML = '<p class="text-sm text-[var(--text-tertiary)] text-center py-4">Sin alumnos en este grupo.</p>';
+    return;
+  }
+  cont.innerHTML = listStudents.map(s => `
+    <div class="flex items-center justify-between p-3 rounded-xl bg-[var(--bg-hover)] attendance-row" data-student-id="${s.id}">
+      <div class="flex items-center gap-3">
+        <div class="w-8 h-8 rounded-full bg-gradient-to-br from-[var(--color-primary)] to-[var(--color-secondary)] flex items-center justify-center text-white text-xs font-700">${(s.first_name||'?')[0]}</div>
+        <span class="text-sm font-500">${s.first_name} ${s.last_name}</span>
+      </div>
+      <div class="flex gap-1">
+        ${['present','absent','late','justified'].map((st, i) => {
+          const colors = ['bg-green-500','bg-red-500','bg-amber-500','bg-blue-500'];
+          const labels = ['P','A','T','J'];
+          const titles = ['Presente','Ausente','Tardanza','Justificada'];
+          return `<button onclick="setStatus(this,'${st}')" title="${titles[i]}" data-status="${st}"
+            class="status-btn w-7 h-7 rounded-lg text-xs font-700 text-white/60 border-2 border-transparent hover:text-white transition-all ${st==='present'?colors[i]+' text-white border-green-600':''}"
+            style="${st==='present'?'':'background:var(--bg-card);color:var(--text-secondary);'}">${labels[i]}</button>`;
+        }).join('')}
+      </div>
+    </div>`).join('');
+}
+
+function setStatus(btn, status) {
+  const row = btn.closest('.attendance-row');
+  row.querySelectorAll('.status-btn').forEach(b => {
+    b.style.background = 'var(--bg-card)';
+    b.style.color = 'var(--text-secondary)';
+    b.classList.remove('border-green-600','border-red-600','border-amber-600','border-blue-600');
+  });
+  const colors = { present:'#22c55e', absent:'#ef4444', late:'#f59e0b', justified:'#3b82f6' };
+  const borders = { present:'border-green-600', absent:'border-red-600', late:'border-amber-600', justified:'border-blue-600' };
+  btn.style.background = colors[status];
+  btn.style.color = 'white';
+  btn.classList.add(borders[status]);
+  row.dataset.status = status;
+}
+
+function markAll(status) {
+  document.querySelectorAll('.attendance-row').forEach(row => {
+    row.dataset.status = status;
+    row.querySelectorAll('.status-btn').forEach(b => {
+      b.style.background = 'var(--bg-card)';
+      b.style.color = 'var(--text-secondary)';
+    });
+    const btn = row.querySelector(`[data-status="${status}"]`);
+    if (btn) {
+      const colors = { present:'#22c55e', absent:'#ef4444', late:'#f59e0b', justified:'#3b82f6' };
+      btn.style.background = colors[status];
+      btn.style.color = 'white';
+    }
+  });
+}
+
+async function submitAttendance() {
+  const subjectId = document.getElementById('list-subject').value;
+  const groupId = document.getElementById('list-group').value;
+  const date = document.getElementById('list-date').value;
+  if (!subjectId || !groupId || !date) { Toast.error('Completa todos los campos.'); return; }
+
+  const rows = document.querySelectorAll('.attendance-row');
+  const records = [];
+  rows.forEach(row => {
+    records.push({
+      studentId: row.dataset.studentId,
+      subjectId, groupId, date,
+      status: row.dataset.status || 'present',
+    });
+  });
+
+  if (!records.length) { Toast.error('No hay alumnos.'); return; }
+  const res = await API.post('/attendance', records);
+  if (res?.ok) { Toast.success(`Lista guardada para ${records.length} alumnos.`); closeListModal(); loadAttendance(); }
+  else Toast.error(res?.data?.message || 'Error al guardar lista.');
+}
+
+function closeListModal() { document.getElementById('list-modal').classList.remove('open'); }
+</script>
+</body>
+</html>

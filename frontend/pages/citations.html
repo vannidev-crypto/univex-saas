@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="auto">
+<head>
+  <meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Citatorios — UniVex</title>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet"/>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/animejs/3.2.1/anime.min.js"></script>
+  <link rel="stylesheet" href="../assets/css/main.css"/>
+  <script>tailwind.config={darkMode:'class',theme:{extend:{fontFamily:{display:['Syne','sans-serif'],body:['DM Sans','sans-serif']}}}}</script>
+</head>
+<body class="font-body bg-[var(--bg-base)] text-[var(--text-primary)]">
+<div class="dashboard-layout">
+  <aside id="app-sidebar" class="sidebar"></aside>
+  <div id="sidebar-overlay" class="sidebar-overlay"></div>
+  <div class="main-content">
+    <header id="app-header" class="top-header"></header>
+    <main id="page-content" class="page-content">
+      <div class="glass-card rounded-2xl p-4 mb-6 flex flex-wrap gap-3 items-end">
+        <div class="flex-1 min-w-[140px]">
+          <label class="form-label">Estado</label>
+          <select id="filter-status" class="form-select" onchange="loadCitations()">
+            <option value="">Todos</option>
+            <option value="pending">Pendiente</option>
+            <option value="attended">Atendido</option>
+            <option value="missed">No presentado</option>
+            <option value="rescheduled">Reprogramado</option>
+          </select>
+        </div>
+        <button id="btn-add" onclick="openModal()" class="btn-primary px-5 py-2.5 rounded-xl text-sm whitespace-nowrap">+ Nuevo Citatorio</button>
+      </div>
+
+      <div id="citations-list" class="space-y-3">
+        <div class="glass-card rounded-2xl p-5 animate-pulse h-24"></div>
+        <div class="glass-card rounded-2xl p-5 animate-pulse h-24"></div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<!-- Modal -->
+<div id="citation-modal" class="modal-overlay">
+  <div class="modal-box p-6">
+    <div class="flex items-center justify-between mb-5">
+      <h3 class="font-display font-700 text-lg">Nuevo Citatorio</h3>
+      <button onclick="closeModal()" class="text-[var(--text-tertiary)] hover:text-[var(--text-primary)]">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <form id="citation-form" class="space-y-4">
+      <div class="form-group"><label class="form-label">Alumno</label><select id="m-student" class="form-select"></select></div>
+      <div class="form-group"><label class="form-label">Motivo del Citatorio</label><textarea id="m-reason" class="form-textarea" rows="2" placeholder="Motivo de la reunión con los padres..." required></textarea></div>
+      <div class="grid grid-cols-2 gap-4">
+        <div class="form-group"><label class="form-label">Fecha</label><input id="m-date" type="date" class="input-field w-full px-3 py-2.5 rounded-xl" required/></div>
+        <div class="form-group"><label class="form-label">Hora</label><input id="m-time" type="time" class="input-field w-full px-3 py-2.5 rounded-xl"/></div>
+      </div>
+      <div class="form-group"><label class="form-label">Lugar</label><input id="m-location" class="input-field w-full px-3 py-2.5 rounded-xl" placeholder="Ej: Dirección, Sala de juntas..."/></div>
+      <div class="form-group"><label class="form-label">Notas adicionales</label><textarea id="m-notes" class="form-textarea" rows="2"></textarea></div>
+      <div class="flex gap-3">
+        <button type="button" onclick="closeModal()" class="btn-secondary flex-1 py-2.5 rounded-xl text-sm">Cancelar</button>
+        <button type="submit" class="btn-primary flex-1 py-2.5 rounded-xl text-sm">Emitir Citatorio</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div id="toast-container"></div>
+<script src="../assets/js/theme.js"></script>
+<script src="../assets/js/api.js"></script>
+<script src="../assets/js/dashboard-shell.js"></script>
+<script>
+let currentUser, allStudents = [];
+
+(async () => {
+  const ctx = await DashboardShell.init('Citatorios a Padres', 'citations');
+  if (!ctx) return;
+  currentUser = ctx.user;
+
+  if (currentUser.role === 'student') document.getElementById('btn-add').style.display = 'none';
+  else {
+    const res = await API.get('/students');
+    allStudents = res?.data?.data || [];
+  }
+
+  document.getElementById('m-date').value = new Date().toISOString().split('T')[0];
+  await loadCitations();
+})();
+
+async function loadCitations() {
+  const list = document.getElementById('citations-list');
+  list.innerHTML = '<div class="glass-card rounded-2xl p-5 animate-pulse h-20"></div>';
+
+  const params = {};
+  const s = document.getElementById('filter-status').value;
+  if (s) params.status = s;
+
+  const res = await API.get('/citations', params);
+  if (!res?.ok) { Toast.error('Error al cargar citatorios.'); return; }
+  const citations = res.data.data || [];
+
+  if (!citations.length) {
+    list.innerHTML = '<div class="text-center py-16 text-[var(--text-tertiary)]"><p class="text-5xl mb-3">📬</p><p>No hay citatorios registrados.</p></div>';
+    return;
+  }
+
+  const statusConfig = {
+    pending:     ['badge-warning','Pendiente','📩'],
+    attended:    ['badge-success','Atendido','✅'],
+    missed:      ['badge-danger','No presentado','❌'],
+    rescheduled: ['badge-info','Reprogramado','🔄'],
+  };
+
+  list.innerHTML = citations.map(c => {
+    const [cls, label, icon] = statusConfig[c.status] || ['badge-info', c.status, '📋'];
+    const dateStr = new Date(c.citation_date + 'T12:00:00').toLocaleDateString('es-MX', { weekday:'long', year:'numeric', month:'long', day:'numeric' });
+    return `
+    <div class="glass-card rounded-2xl p-5 hover:shadow-md transition-all">
+      <div class="flex items-start gap-3 flex-wrap">
+        <span class="text-2xl">${icon}</span>
+        <div class="flex-1 min-w-0">
+          <div class="flex items-center gap-2 flex-wrap mb-1">
+            <span class="badge ${cls}">${label}</span>
+            <span class="text-xs text-[var(--text-tertiary)]">Emitido por: ${c.issued_by_name||'—'}</span>
+          </div>
+          <p class="font-700 text-sm text-[var(--text-primary)]">${c.student_name||'—'}</p>
+          <p class="text-sm text-[var(--text-secondary)] mt-1">${c.reason}</p>
+          <div class="flex flex-wrap gap-3 mt-2 text-xs text-[var(--text-tertiary)]">
+            <span>📅 ${dateStr}</span>
+            ${c.citation_time ? `<span>🕐 ${c.citation_time}</span>` : ''}
+            ${c.location ? `<span>📍 ${c.location}</span>` : ''}
+          </div>
+          ${c.notes ? `<p class="text-xs text-[var(--text-tertiary)] mt-1 italic">Nota: ${c.notes}</p>` : ''}
+        </div>
+        ${currentUser.role !== 'student' && c.status === 'pending' ? `
+        <div class="flex gap-2 flex-shrink-0">
+          <button onclick="updateStatus('${c.id}','attended')" class="text-xs px-2.5 py-1.5 rounded-lg bg-green-500/10 text-green-500 hover:bg-green-500/20 transition-colors font-600">Atendido</button>
+          <button onclick="updateStatus('${c.id}','missed')" class="text-xs px-2.5 py-1.5 rounded-lg bg-red-500/10 text-red-400 hover:bg-red-500/20 transition-colors font-600">No presentado</button>
+          <button onclick="updateStatus('${c.id}','rescheduled')" class="text-xs px-2.5 py-1.5 rounded-lg bg-blue-500/10 text-blue-400 hover:bg-blue-500/20 transition-colors font-600">Reprog.</button>
+        </div>` : ''}
+      </div>
+    </div>`;
+  }).join('');
+
+  anime({ targets:'#citations-list > div', opacity:[0,1], translateY:[8,0], delay:anime.stagger(60), duration:300, easing:'easeOutQuad' });
+}
+
+async function updateStatus(id, status) {
+  const res = await API.patch(`/citations/${id}`, { status });
+  if (res?.ok) { Toast.success('Citatorio actualizado.'); loadCitations(); }
+  else Toast.error(res?.data?.message || 'Error.');
+}
+
+function openModal() {
+  document.getElementById('m-student').innerHTML = allStudents.map(s => `<option value="${s.id}">${s.first_name} ${s.last_name}</option>`).join('');
+  document.getElementById('citation-modal').classList.add('open');
+}
+function closeModal() { document.getElementById('citation-modal').classList.remove('open'); }
+
+document.getElementById('citation-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const body = {
+    studentId: document.getElementById('m-student').value,
+    reason: document.getElementById('m-reason').value,
+    citationDate: document.getElementById('m-date').value,
+    citationTime: document.getElementById('m-time').value,
+    location: document.getElementById('m-location').value,
+    notes: document.getElementById('m-notes').value,
+  };
+  const res = await API.post('/citations', body);
+  if (res?.ok) { Toast.success('Citatorio emitido.'); closeModal(); loadCitations(); }
+  else Toast.error(res?.data?.message || 'Error al emitir citatorio.');
+});
+</script>
+</body>
+</html>

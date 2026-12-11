@@ -1,0 +1,52 @@
+# ── Dependencies ──────────────────────────────
+node_modules/
+npm-debug.log*
+yarn-error.log*
+
+# ── Environment (NEVER commit secrets) ────────
+.env
+.env.local
+.env.*.local
+backend/.env
+
+# ── Database ───────────────────────────────────
+backend/data/
+*.db
+*.db~
+
+# ── Logs ──────────────────────────────────────
+logs/
+*.log
+backend/logs/
+
+# ── Uploads (user files, not source) ──────────
+backend/src/uploads/logos/*
+backend/src/uploads/avatars/*
+!backend/src/uploads/logos/.gitkeep
+!backend/src/uploads/avatars/.gitkeep
+
+# ── OS / Editor ───────────────────────────────
+.DS_Store
+Thumbs.db
+.vscode/settings.json
+.idea/
+
+# ── Build / Cache ─────────────────────────────
+dist/
+.cache/
+*.tgz
+
+# ── Secretos y archivos locales (GitHub) ──
+.env.*
+!.env.example
+!.env.*.example
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa
+id_ed25519
+recovery-codes.txt
+*recovery*codes*
+credentials.json
+service-account*.json

@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="auto">
+<head>
+  <meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Mis Asistencias — UniVex</title>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet"/>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/animejs/3.2.1/anime.min.js"></script>
+  <link rel="stylesheet" href="../assets/css/main.css"/>
+  <script>tailwind.config={darkMode:'class',theme:{extend:{fontFamily:{display:['Syne','sans-serif'],body:['DM Sans','sans-serif']}}}}</script>
+</head>
+<body class="font-body bg-[var(--bg-base)] text-[var(--text-primary)]">
+<div class="dashboard-layout">
+  <aside id="app-sidebar" class="sidebar"></aside>
+  <div id="sidebar-overlay" class="sidebar-overlay"></div>
+  <div class="main-content">
+    <header id="app-header" class="top-header"></header>
+    <main id="page-content" class="page-content">
+
+      <!-- Global attendance summary -->
+      <div id="att-summary" class="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-6">
+        <div class="stat-card text-center">
+          <div id="total-classes" class="font-display font-800 text-3xl text-[var(--color-primary-light)]">—</div>
+          <div class="text-xs text-[var(--text-secondary)] mt-1">Total de clases</div>
+        </div>
+        <div class="stat-card text-center">
+          <div id="total-present" class="font-display font-800 text-3xl text-green-400">—</div>
+          <div class="text-xs text-[var(--text-secondary)] mt-1">Asistencias</div>
+        </div>
+        <div class="stat-card text-center">
+          <div id="total-absent" class="font-display font-800 text-3xl text-red-400">—</div>
+          <div class="text-xs text-[var(--text-secondary)] mt-1">Faltas</div>
+        </div>
+        <div class="stat-card text-center">
+          <div id="total-pct" class="font-display font-800 text-3xl text-[var(--color-accent)]">—</div>
+          <div class="text-xs text-[var(--text-secondary)] mt-1">Asistencia %</div>
+        </div>
+      </div>
+
+      <!-- Absence warning -->
+      <div id="att-warning" class="hidden mb-5 p-4 rounded-2xl bg-red-500/10 border border-red-500/20">
+        <div class="flex items-start gap-3">
+          <span class="text-xl">🚨</span>
+          <div>
+            <p class="font-700 text-sm text-red-400">Atención: Riesgo de baja por faltas</p>
+            <p id="att-warning-msg" class="text-sm text-[var(--text-secondary)] mt-0.5"></p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Per-subject cards -->
+      <div class="mb-6">
+        <h3 class="font-display font-700 text-base mb-4">📚 Por Materia</h3>
+        <div id="subject-cards" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+      </div>
+
+      <!-- Attendance history table -->
+      <div class="data-table-wrapper">
+        <div class="p-4 border-b border-[var(--border-color)] flex items-center justify-between">
+          <h3 class="font-display font-700 text-base">Historial de Asistencias</h3>
+          <select id="filter-subj" class="form-select w-44" onchange="filterHistory()">
+            <option value="">Todas las materias</option>
+          </select>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="data-table">
+            <thead><tr>
+              <th>Fecha</th>
+              <th>Materia</th>
+              <th class="text-center">Estado</th>
+              <th>Justificación</th>
+            </tr></thead>
+            <tbody id="history-tbody">
+              <tr><td colspan="4" class="text-center py-8"><div class="spinner mx-auto"></div></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<div id="toast-container"></div>
+<script src="../assets/js/theme.js"></script>
+<script src="../assets/js/api.js"></script>
+<script src="../assets/js/dashboard-shell.js"></script>
+<script>
+let allRecords = [];
+
+(async () => {
+  const ctx = await DashboardShell.init('Mis Asistencias', 'my-attendance');
+  if (!ctx) return;
+
+  const res = await API.get('/attendance');
+  if (!res?.ok) { Toast.error('Error al cargar asistencias.'); return; }
+  allRecords = res.data.data || [];
+
+  buildSummary();
+  buildSubjectCards();
+  buildHistory();
+  buildFilter();
+})();
+
+function buildSummary() {
+  const total = allRecords.length;
+  const present = allRecords.filter(r=>r.status==='present').length;
+  const absent = allRecords.filter(r=>r.status==='absent').length;
+  const pct = total ? Math.round((present/total)*100) : 0;
+
+  document.getElementById('total-classes').textContent = total;
+  document.getElementById('total-present').textContent = present;
+  document.getElementById('total-absent').textContent = absent;
+  document.getElementById('total-pct').textContent = `${pct}%`;
+  document.getElementById('total-pct').className = `font-display font-800 text-3xl ${pct<75?'text-red-400':pct<85?'text-amber-400':'text-green-400'}`;
+
+  if (pct < 75 && total > 0) {
+    const warn = document.getElementById('att-warning');
+    document.getElementById('att-warning-msg').textContent = `Tu asistencia es del ${pct}%. El mínimo requerido es 75%. Tienes ${absent} faltas de ${total} clases.`;
+    warn.classList.remove('hidden');
+  }
+
+  anime({ targets:'#att-summary .stat-card', opacity:[0,1], translateY:[8,0], delay:anime.stagger(60), duration:300 });
+}
+
+function buildSubjectCards() {
+  const bySubject = {};
+  allRecords.forEach(r => {
+    if (!bySubject[r.subject_name]) bySubject[r.subject_name] = { records:[], name:r.subject_name };
+    bySubject[r.subject_name].records.push(r);
+  });
+
+  const cards = document.getElementById('subject-cards');
+  if (!Object.keys(bySubject).length) {
+    cards.innerHTML = '<div class="col-span-full text-center py-8 text-[var(--text-tertiary)]">Sin registros de asistencia aún.</div>';
+    return;
+  }
+
+  cards.innerHTML = Object.values(bySubject).map(s => {
+    const total = s.records.length;
+    const present = s.records.filter(r=>r.status==='present').length;
+    const absent = s.records.filter(r=>r.status==='absent').length;
+    const late = s.records.filter(r=>r.status==='late').length;
+    const pct = total ? Math.round((present/total)*100) : 0;
+    const barColor = pct >= 85 ? 'from-green-400 to-green-600' : pct >= 75 ? 'from-blue-400 to-blue-600' : 'from-red-400 to-red-600';
+    const pctColor = pct < 75 ? 'text-red-400' : pct < 85 ? 'text-amber-400' : 'text-green-400';
+    return `
+      <div class="glass-card rounded-2xl p-5">
+        <div class="flex items-center justify-between mb-3">
+          <h4 class="font-600 text-sm text-[var(--text-primary)] truncate flex-1">${s.name}</h4>
+          <span class="font-display font-800 text-xl ${pctColor} ml-2">${pct}%</span>
+        </div>
+        <div class="w-full h-2 rounded-full bg-[var(--border-color)] overflow-hidden mb-3">
+          <div class="h-full rounded-full bg-gradient-to-r ${barColor} transition-all" style="width:${pct}%"></div>
+        </div>
+        <div class="grid grid-cols-3 gap-2 text-center">
+          <div class="p-1.5 rounded-lg bg-green-500/10"><p class="text-xs font-700 text-green-400">${present}</p><p class="text-[10px] text-[var(--text-tertiary)]">Pres.</p></div>
+          <div class="p-1.5 rounded-lg bg-red-500/10"><p class="text-xs font-700 text-red-400">${absent}</p><p class="text-[10px] text-[var(--text-tertiary)]">Aus.</p></div>
+          <div class="p-1.5 rounded-lg bg-amber-500/10"><p class="text-xs font-700 text-amber-400">${late}</p><p class="text-[10px] text-[var(--text-tertiary)]">Tard.</p></div>
+        </div>
+        ${pct < 75 ? '<p class="text-[10px] text-red-400 mt-2 font-600">⚠️ Riesgo de baja por faltas</p>' : ''}
+      </div>`;
+  }).join('');
+
+  anime({ targets:'#subject-cards > div', opacity:[0,1], translateY:[12,0], delay:anime.stagger(60), duration:350, easing:'easeOutQuad' });
+}
+
+function buildFilter() {
+  const subjects = [...new Set(allRecords.map(r=>r.subject_name))];
+  const sel = document.getElementById('filter-subj');
+  subjects.forEach(s => { sel.innerHTML += `<option value="${s}">${s}</option>`; });
+}
+
+function buildHistory(filterSubj='') {
+  const tbody = document.getElementById('history-tbody');
+  const records = filterSubj ? allRecords.filter(r=>r.subject_name===filterSubj) : allRecords;
+  const sorted = [...records].sort((a,b)=>new Date(b.date)-new Date(a.date));
+
+  if (!sorted.length) {
+    tbody.innerHTML = '<tr><td colspan="4" class="text-center py-8 text-[var(--text-tertiary)]">Sin registros.</td></tr>';
+    return;
+  }
+
+  const statusMap = { present:['badge-success','Presente'], absent:['badge-danger','Ausente'], late:['badge-warning','Tardanza'], justified:['badge-info','Justificada'] };
+  tbody.innerHTML = sorted.map(r => {
+    const [cls,label] = statusMap[r.status]||['badge-info',r.status];
+    const dateStr = new Date(r.date+'T12:00:00').toLocaleDateString('es-MX',{weekday:'short',day:'2-digit',month:'short',year:'numeric'});
+    return `<tr>
+      <td class="text-sm text-[var(--text-secondary)]">${dateStr}</td>
+      <td class="text-sm font-500">${r.subject_name||'—'}</td>
+      <td class="text-center"><span class="badge ${cls}">${label}</span></td>
+      <td class="text-sm text-[var(--text-tertiary)]">${r.justification||'—'}</td>
+    </tr>`;
+  }).join('');
+}
+
+function filterHistory() {
+  buildHistory(document.getElementById('filter-subj').value);
+}
+</script>
+</body>
+</html>

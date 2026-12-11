@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+  <meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Sesiones Globales — UniVex Platform</title>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet"/>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/animejs/3.2.1/anime.min.js"></script>
+  <link rel="stylesheet" href="../assets/css/platform.css"/>
+  <script>tailwind.config={darkMode:'class',theme:{extend:{fontFamily:{display:['Syne','sans-serif'],body:['DM Sans','sans-serif']}}}}</script>
+</head>
+<body class="font-body">
+<div class="platform-layout">
+  <aside id="platform-sidebar" class="platform-sidebar"></aside>
+  <div id="sidebar-overlay" class="p-sidebar-overlay"></div>
+  <div class="platform-main">
+    <header id="platform-header" class="platform-header"></header>
+    <main id="page-content" class="platform-content">
+
+      <!-- Live indicator -->
+      <div class="flex items-center gap-3 mb-6 flex-wrap">
+        <div class="flex items-center gap-2 px-4 py-2 rounded-full p-card text-sm">
+          <div class="w-2 h-2 rounded-full bg-green-400 animate-pulse"></div>
+          <span class="font-600 text-white">Monitoreo Global en Tiempo Real</span>
+          <span class="text-gray-500">· Actualiza cada 20s</span>
+        </div>
+        <button onclick="loadSessions()" class="p-btn p-btn-secondary text-sm">↻ Actualizar</button>
+        <span id="last-update" class="text-xs text-gray-500 ml-auto"></span>
+      </div>
+
+      <!-- KPIs -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-6">
+        <div class="p-stat-card text-center">
+          <div id="total-sessions" class="font-display font-800 text-3xl text-green-400">—</div>
+          <div class="text-xs text-gray-400 mt-1">Sesiones activas</div>
+        </div>
+        <div class="p-stat-card text-center">
+          <div id="total-tenants-active" class="font-display font-800 text-3xl text-indigo-400">—</div>
+          <div class="text-xs text-gray-400 mt-1">Inst. con usuarios</div>
+        </div>
+        <div class="p-stat-card text-center">
+          <div id="count-students" class="font-display font-800 text-3xl text-purple-400">—</div>
+          <div class="text-xs text-gray-400 mt-1">Alumnos online</div>
+        </div>
+        <div class="p-stat-card text-center">
+          <div id="count-teachers" class="font-display font-800 text-3xl text-blue-400">—</div>
+          <div class="text-xs text-gray-400 mt-1">Profesores online</div>
+        </div>
+      </div>
+
+      <!-- Per-tenant breakdown -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
+        <div class="p-card p-5 lg:col-span-1">
+          <h3 class="font-display font-700 text-sm text-white mb-4">Por Institución</h3>
+          <div id="by-tenant" class="space-y-2 max-h-64 overflow-y-auto"></div>
+        </div>
+        <!-- Full sessions table -->
+        <div class="p-table-wrapper lg:col-span-2">
+          <div class="p-4 border-b flex items-center justify-between" style="border-color:var(--p-border)">
+            <h3 class="font-display font-700 text-sm text-white">Sesiones Activas Detalle</h3>
+            <div class="p-search-wrapper w-48">
+              <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+              <input id="search-sess" class="p-search text-xs" placeholder="Buscar usuario..." oninput="filterSessions()"/>
+            </div>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="p-table text-xs">
+              <thead><tr>
+                <th>Usuario</th>
+                <th>Institución</th>
+                <th>Rol</th>
+                <th>IP</th>
+                <th>Actividad</th>
+                <th class="text-center">Estado</th>
+              </tr></thead>
+              <tbody id="sessions-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+<div id="toast-container"></div>
+<script src="../assets/js/platform.js"></script>
+<script>
+let allSessions = [];
+let refreshInterval;
+
+(async () => {
+  await PlatformShell.init('Sesiones Globales', 'sessions');
+  await loadSessions();
+  refreshInterval = setInterval(loadSessions, 20000);
+})();
+window.addEventListener('beforeunload', () => clearInterval(refreshInterval));
+
+const roleLabels = { superuser:'Superadmin', director:'Director', teacher:'Profesor', student:'Alumno', admin_staff:'Administrativo' };
+const roleColors = { superuser:'text-red-400', director:'text-purple-400', teacher:'text-blue-400', student:'text-green-400', admin_staff:'text-amber-400' };
+
+async function loadSessions() {
+  const res = await PlatformAPI.get('/platform/sessions');
+  if (!res?.ok) return;
+
+  const { data: sessions, byTenant } = res.data;
+  allSessions = sessions;
+  document.getElementById('last-update').textContent = `Última actualización: ${new Date().toLocaleTimeString('es-MX')}`;
+
+  const uniqueTenants = new Set(sessions.map(s=>s.tenant_id)).size;
+  document.getElementById('total-sessions').textContent = sessions.length;
+  document.getElementById('total-tenants-active').textContent = uniqueTenants;
+  document.getElementById('count-students').textContent = sessions.filter(s=>s.role==='student').length;
+  document.getElementById('count-teachers').textContent = sessions.filter(s=>s.role==='teacher').length;
+
+  // By tenant
+  const byTenantEl = document.getElementById('by-tenant');
+  if (!Object.keys(byTenant||{}).length) {
+    byTenantEl.innerHTML = '<p class="text-sm text-gray-500">Sin sesiones activas.</p>';
+  } else {
+    const C_sessions = Object.entries(byTenant).sort((a,b)=>b[1]-a[1]);
+    byTenantEl.innerHTML = C_sessions.map(([tid, cnt]) => {
+      const s = sessions.find(s=>s.tenant_id===tid);
+      return `<div class="flex items-center justify-between p-2.5 rounded-xl hover:bg-indigo-500/5 transition-all cursor-pointer" onclick="window.location.href='tenant-detail.html?id=${tid}'">
+        <div class="flex items-center gap-2">
+          <div class="tenant-logo w-7 h-7 text-xs">${(s?.tenant_name||'?')[0]}</div>
+          <span class="text-sm text-gray-300 truncate max-w-[120px]">${s?.tenant_name||tid}</span>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <div class="w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse"></div>
+          <span class="text-sm font-700 text-green-400">${cnt}</span>
+        </div>
+      </div>`;
+    }).join('');
+  }
+
+  renderSessionsTable(sessions);
+  anime({ targets:'#sessions-tbody tr', opacity:[0,1], delay:anime.stagger(20), duration:200 });
+}
+
+function renderSessionsTable(sessions) {
+  const tbody = document.getElementById('sessions-tbody');
+  if (!sessions.length) {
+    tbody.innerHTML = '<tr><td colspan="6" class="text-center py-8 text-gray-500">Sin sesiones activas en este momento.</td></tr>';
+    return;
+  }
+  const now = new Date();
+  tbody.innerHTML = sessions.map(s => {
+    const lastAct = new Date(s.last_activity);
+    const diffMin = Math.floor((now-lastAct)/60000);
+    const actStr = diffMin < 1 ? 'Ahora mismo' : `Hace ${diffMin} min`;
+    const isActive = diffMin < 3;
+    return `<tr>
+      <td>
+        <div class="flex items-center gap-2">
+          <div class="relative">
+            <div class="w-7 h-7 rounded-full flex items-center justify-center text-white text-xs font-700" style="background:linear-gradient(135deg,#6366f1,#8b5cf6)">${(s.username||'?')[0].toUpperCase()}</div>
+            <div class="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border-2 border-[var(--p-bg)] ${isActive?'bg-green-400':'bg-amber-400'}"></div>
+          </div>
+          <div><p class="font-600 text-white">${s.first_name||''} ${s.last_name||''}</p><p class="text-gray-500">@${s.username||'—'}</p></div>
+        </div>
+      </td>
+      <td>
+        <p class="font-500 text-gray-300">${s.tenant_name||'—'}</p>
+        <p class="text-gray-500">${s.tenant_slug||''}</p>
+      </td>
+      <td class="font-600 ${roleColors[s.role]||'text-gray-400'}">${roleLabels[s.role]||s.role||'—'}</td>
+      <td class="font-mono text-gray-400">${s.ip_address||'—'}</td>
+      <td class="text-gray-400">${actStr}</td>
+      <td class="text-center"><span class="p-badge ${isActive?'p-badge-active':'p-badge-trial'}">${isActive?'Activo':'Inact.'}</span></td>
+    </tr>`;
+  }).join('');
+}
+
+function filterSessions() {
+  const q = document.getElementById('search-sess').value.toLowerCase();
+  const filtered = q ? allSessions.filter(s=>(s.username+s.first_name+s.last_name+s.tenant_name).toLowerCase().includes(q)) : allSessions;
+  renderSessionsTable(filtered);
+}
+</script>
+</body>
+</html>

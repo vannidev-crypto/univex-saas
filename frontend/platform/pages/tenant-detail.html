@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+  <meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Detalle Institución — UniVex Platform</title>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet"/>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/animejs/3.2.1/anime.min.js"></script>
+  <link rel="stylesheet" href="../assets/css/platform.css"/>
+  <script>tailwind.config={darkMode:'class',theme:{extend:{fontFamily:{display:['Syne','sans-serif'],body:['DM Sans','sans-serif']}}}}</script>
+</head>
+<body class="font-body">
+<div class="platform-layout">
+  <aside id="platform-sidebar" class="platform-sidebar"></aside>
+  <div id="sidebar-overlay" class="p-sidebar-overlay"></div>
+  <div class="platform-main">
+    <header id="platform-header" class="platform-header"></header>
+    <main id="page-content" class="platform-content">
+
+      <div id="skeleton" class="space-y-6">
+        <div class="p-card p-6 animate-pulse h-32"></div>
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="p-stat-card animate-pulse h-24"></div>
+          <div class="p-stat-card animate-pulse h-24"></div>
+          <div class="p-stat-card animate-pulse h-24"></div>
+          <div class="p-stat-card animate-pulse h-24"></div>
+        </div>
+      </div>
+
+      <div id="content" class="hidden space-y-6">
+
+        <!-- Header card -->
+        <div class="p-card p-6">
+          <div class="flex flex-col sm:flex-row items-start sm:items-center gap-5">
+            <div id="tenant-logo-wrap" class="w-16 h-16 rounded-2xl flex items-center justify-center text-3xl font-display font-800 text-white flex-shrink-0" style="background:linear-gradient(135deg,#6366f1,#8b5cf6)"></div>
+            <div class="flex-1 min-w-0">
+              <div class="flex flex-wrap items-center gap-2 mb-1">
+                <h2 id="tenant-name" class="font-display font-800 text-2xl text-white"></h2>
+                <span id="tenant-status-badge"></span>
+                <span id="tenant-plan-badge"></span>
+              </div>
+              <p id="tenant-meta" class="text-sm text-gray-400"></p>
+            </div>
+            <div class="flex flex-wrap gap-2 ml-auto">
+              <button id="btn-impersonate" class="p-btn p-btn-primary">🔑 Acceder como Admin</button>
+              <button id="btn-edit" class="p-btn p-btn-secondary">✏️ Editar</button>
+              <button id="btn-suspend" class="p-btn p-btn-danger">🚫 Suspender</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Stats -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="p-stat-card text-center">
+            <div id="s-students" class="font-display font-800 text-3xl text-indigo-400">—</div>
+            <div class="text-xs text-gray-400 mt-1">Alumnos</div>
+          </div>
+          <div class="p-stat-card text-center">
+            <div id="s-teachers" class="font-display font-800 text-3xl text-purple-400">—</div>
+            <div class="text-xs text-gray-400 mt-1">Profesores</div>
+          </div>
+          <div class="p-stat-card text-center">
+            <div id="s-grades" class="font-display font-800 text-3xl text-blue-400">—</div>
+            <div class="text-xs text-gray-400 mt-1">Calificaciones</div>
+          </div>
+          <div class="p-stat-card text-center">
+            <div id="s-sessions" class="font-display font-800 text-3xl text-green-400">—</div>
+            <div class="text-xs text-gray-400 mt-1">Sesiones activas</div>
+          </div>
+        </div>
+
+        <!-- Settings + Audit -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <!-- Settings -->
+          <div class="p-card p-6">
+            <h3 class="font-display font-700 text-base text-white mb-4">⚙️ Configuración de la Institución</h3>
+            <div id="settings-content" class="space-y-3"></div>
+          </div>
+          <!-- Recent audit -->
+          <div class="p-card">
+            <div class="p-5 border-b" style="border-color:var(--p-border)">
+              <h3 class="font-display font-700 text-base text-white">🛡️ Actividad Reciente</h3>
+            </div>
+            <div id="audit-content" class="p-4 space-y-2 max-h-72 overflow-y-auto"></div>
+          </div>
+        </div>
+
+        <!-- Edit form -->
+        <div id="edit-section" class="hidden p-card p-6">
+          <h3 class="font-display font-700 text-base text-white mb-5">✏️ Editar Institución</h3>
+          <form id="edit-form" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div><label class="p-label">Nombre</label><input id="e-name" class="p-input"/></div>
+            <div>
+              <label class="p-label">Plan</label>
+              <select id="e-plan" class="p-select">
+                <option value="starter">Starter ($299/mes)</option>
+                <option value="professional">Professional ($599/mes)</option>
+                <option value="enterprise">Enterprise ($1,299/mes)</option>
+              </select>
+            </div>
+            <div>
+              <label class="p-label">Estado</label>
+              <select id="e-status" class="p-select">
+                <option value="active">Activo</option>
+                <option value="trial">Trial</option>
+                <option value="suspended">Suspendido</option>
+              </select>
+            </div>
+            <div><label class="p-label">Vence suscripción</label><input id="e-expires" type="date" class="p-input"/></div>
+            <div class="sm:col-span-2 flex gap-3 mt-2">
+              <button type="button" onclick="document.getElementById('edit-section').classList.add('hidden')" class="p-btn p-btn-secondary flex-1">Cancelar</button>
+              <button type="submit" class="p-btn p-btn-primary flex-1">Guardar Cambios</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+<div id="toast-container"></div>
+<script src="../assets/js/platform.js"></script>
+<script>
+let tenantId, tenantData;
+
+(async () => {
+  await PlatformShell.init('Detalle Institución', 'tenants');
+  const params = new URLSearchParams(window.location.search);
+  tenantId = params.get('id');
+  if (!tenantId) { window.location.href='tenants.html'; return; }
+
+  const res = await PlatformAPI.get(`/platform/tenants/${tenantId}`);
+  if (!res?.ok) { PToast.error('Institución no encontrada.'); return; }
+
+  tenantData = res.data.data;
+  renderDetail(tenantData);
+  document.getElementById('skeleton').classList.add('hidden');
+  document.getElementById('content').classList.remove('hidden');
+  anime({ targets:'#content > *', opacity:[0,1], translateY:[12,0], delay:anime.stagger(80), duration:350 });
+})();
+
+function renderDetail({ tenant, settings, stats, recentAudit }) {
+  // Logo / header
+  const logo = settings.school_logo ? `<img src="${settings.school_logo}" class="w-full h-full object-cover"/>` : (settings.school_name||tenant.name)[0].toUpperCase();
+  document.getElementById('tenant-logo-wrap').innerHTML = logo;
+  document.getElementById('tenant-name').textContent = settings.school_name || tenant.name;
+  document.getElementById('tenant-status-badge').outerHTML = `<span class="p-badge p-badge-${tenant.status}">${tenant.status}</span>`;
+  document.getElementById('tenant-plan-badge').outerHTML = `<span class="p-badge p-badge-${tenant.plan}">${tenant.plan}</span>`;
+  document.getElementById('tenant-meta').textContent = `${tenant.slug} · ${tenant.owner_email} · Creada: ${new Date(tenant.created_at).toLocaleDateString('es-MX')}`;
+
+  // Stats
+  document.getElementById('s-students').textContent = `${stats.students}/${tenant.max_students}`;
+  document.getElementById('s-teachers').textContent = stats.teachers;
+  document.getElementById('s-grades').textContent = stats.grades;
+  document.getElementById('s-sessions').textContent = stats.activeSessions;
+
+  // Settings display
+  const keyLabels = { school_name:'Nombre', school_motto:'Lema', primary_color:'Color Primario', school_address:'Dirección', school_phone:'Teléfono', school_email:'Email', current_period:'Período', passing_score:'Cal. Aprobatoria', max_absences_percent:'% Máx. Faltas' };
+  document.getElementById('settings-content').innerHTML = Object.entries(keyLabels).map(([k,label]) => settings[k] ? `
+    <div class="flex items-center justify-between py-2 border-b border-[var(--p-border)]">
+      <span class="text-xs text-gray-400 uppercase tracking-wide">${label}</span>
+      <span class="text-sm text-white font-500 flex items-center gap-2">
+        ${k==='primary_color'?`<span class="w-4 h-4 rounded" style="background:${settings[k]}"></span>`:''}
+        ${settings[k]}
+      </span>
+    </div>` : '').filter(Boolean).join('');
+
+  // Audit
+  const actionIcon = { CREATE:'✅', UPDATE:'✏️', DELETE:'🗑️' };
+  document.getElementById('audit-content').innerHTML = recentAudit.length
+    ? recentAudit.map(a => `
+      <div class="flex items-start gap-3 py-2">
+        <span class="text-base flex-shrink-0">${actionIcon[a.action]||'📋'}</span>
+        <div class="flex-1 min-w-0">
+          <p class="text-sm text-gray-300"><span class="font-600 text-white">${a.user_name||'—'}</span> · <span class="text-indigo-400">${a.action}</span> ${a.entity}</p>
+          <p class="text-xs text-gray-500">${new Date(a.created_at).toLocaleString('es-MX')}</p>
+        </div>
+      </div>`).join('')
+    : '<p class="text-sm text-gray-500">Sin actividad registrada.</p>';
+
+  // Button actions
+  document.getElementById('btn-impersonate').onclick = () => impersonate(tenant.id, settings.school_name || tenant.name);
+  document.getElementById('btn-suspend').onclick = () => {
+    if (tenant.status === 'suspended') activateTenant(); else suspendTenant();
+  };
+  document.getElementById('btn-suspend').textContent = tenant.status === 'suspended' ? '✅ Reactivar' : '🚫 Suspender';
+  document.getElementById('btn-suspend').className = `p-btn ${tenant.status==='suspended'?'p-btn-success':'p-btn-danger'}`;
+
+  document.getElementById('btn-edit').onclick = () => {
+    document.getElementById('e-name').value = settings.school_name || tenant.name;
+    document.getElementById('e-plan').value = tenant.plan;
+    document.getElementById('e-status').value = tenant.status;
+    if (tenant.subscription_ends_at) document.getElementById('e-expires').value = tenant.subscription_ends_at.split('T')[0];
+    document.getElementById('edit-section').classList.remove('hidden');
+    document.getElementById('edit-section').scrollIntoView({ behavior:'smooth' });
+  };
+}
+
+async function impersonate(id, name) {
+  const res = await PlatformAPI.post(`/platform/tenants/${id}/impersonate`);
+  if (!res?.ok) { PToast.error(res?.data?.message||'Error.'); return; }
+  const { accessToken, user } = res.data.data;
+  localStorage.setItem('univex_token', accessToken);
+  localStorage.setItem('univex_user', JSON.stringify({ id:user.id, username:user.username, role:user.role, firstName:user.first_name||user.firstName, lastName:user.last_name||user.lastName, avatar:user.avatar||null, tenant_id:user.tenant_id, tenant_name:user.tenant_name, tenant_slug:user.tenant_slug }));
+  PToast.success(`Accediendo a ${name}...`);
+  setTimeout(() => window.open(`/?tenant=${user.tenant_slug}&impersonating=1`, '_blank'), 600);
+}
+
+async function suspendTenant() {
+  const reason = prompt('Razón de la suspensión (opcional):') ?? '';
+  const res = await PlatformAPI.patch(`/platform/tenants/${tenantId}/suspend`, { reason });
+  if (res?.ok) { PToast.success('Institución suspendida.'); setTimeout(()=>location.reload(),1000); }
+  else PToast.error(res?.data?.message||'Error.');
+}
+
+async function activateTenant() {
+  const res = await PlatformAPI.patch(`/platform/tenants/${tenantId}/activate`);
+  if (res?.ok) { PToast.success('Institución activada.'); setTimeout(()=>location.reload(),1000); }
+  else PToast.error(res?.data?.message||'Error.');
+}
+
+document.getElementById('edit-form').addEventListener('submit', async e => {
+  e.preventDefault();
+  const expiresVal = document.getElementById('e-expires').value;
+  const body = { name:document.getElementById('e-name').value, plan:document.getElementById('e-plan').value, status:document.getElementById('e-status').value, subscriptionEndsAt: expiresVal ? new Date(expiresVal).toISOString() : undefined };
+  const res = await PlatformAPI.put(`/platform/tenants/${tenantId}`, body);
+  if (res?.ok) { PToast.success('Cambios guardados.'); setTimeout(()=>location.reload(),800); }
+  else PToast.error(res?.data?.message||'Error.');
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="auto">
+<head>
+  <meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Cuadro de Honor — UniVex</title>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet"/>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/animejs/3.2.1/anime.min.js"></script>
+  <link rel="stylesheet" href="../assets/css/main.css"/>
+  <script>tailwind.config={darkMode:'class',theme:{extend:{fontFamily:{display:['Syne','sans-serif'],body:['DM Sans','sans-serif']}}}}</script>
+</head>
+<body class="font-body bg-[var(--bg-base)] text-[var(--text-primary)]">
+<div class="dashboard-layout">
+  <aside id="app-sidebar" class="sidebar"></aside>
+  <div id="sidebar-overlay" class="sidebar-overlay"></div>
+  <div class="main-content">
+    <header id="app-header" class="top-header"></header>
+    <main id="page-content" class="page-content">
+
+      <!-- Filters -->
+      <div class="glass-card rounded-2xl p-4 mb-6 flex flex-wrap gap-3 items-end">
+        <div class="flex-1 min-w-[160px]">
+          <label class="form-label">Grupo</label>
+          <select id="filter-group" class="form-select"></select>
+        </div>
+        <div class="flex-1 min-w-[120px]">
+          <label class="form-label">Período</label>
+          <input id="filter-period" class="input-field px-3 py-2.5 rounded-xl w-full" value="2024-A"/>
+        </div>
+        <div class="flex-1 min-w-[100px]">
+          <label class="form-label">Año</label>
+          <input id="filter-year" class="input-field px-3 py-2.5 rounded-xl w-full" value="2024"/>
+        </div>
+        <button onclick="loadRankings()" class="btn-primary px-5 py-2.5 rounded-xl text-sm">Ver Rankings</button>
+      </div>
+
+      <!-- Podium (top 3) -->
+      <div id="podium" class="hidden mb-8">
+        <h2 class="font-display font-800 text-xl text-center mb-6 text-[var(--text-primary)]">🏆 Cuadro de Honor</h2>
+        <div class="flex items-end justify-center gap-4 flex-wrap">
+          <div id="podium-2" class="podium-card text-center w-36 order-1"></div>
+          <div id="podium-1" class="podium-card text-center w-44 order-2"></div>
+          <div id="podium-3" class="podium-card text-center w-36 order-3"></div>
+        </div>
+      </div>
+
+      <!-- Full rankings table -->
+      <div class="data-table-wrapper">
+        <div class="p-4 border-b border-[var(--border-color)] flex items-center justify-between">
+          <h2 class="font-display font-700 text-base">Tabla de Posiciones</h2>
+          <span id="ranking-count" class="text-sm text-[var(--text-secondary)]"></span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="data-table">
+            <thead><tr>
+              <th class="text-center w-16">Posición</th>
+              <th>Alumno</th>
+              <th>Grupo</th>
+              <th class="text-center">Materias</th>
+              <th class="text-center">Promedio</th>
+              <th class="text-center">Nivel</th>
+            </tr></thead>
+            <tbody id="rankings-tbody">
+              <tr><td colspan="6" class="text-center py-10 text-[var(--text-tertiary)]">Selecciona un grupo para ver el ranking.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<div id="toast-container"></div>
+<script src="../assets/js/theme.js"></script>
+<script src="../assets/js/api.js"></script>
+<script src="../assets/js/dashboard-shell.js"></script>
+<script>
+(async () => {
+  const ctx = await DashboardShell.init('Cuadro de Honor', 'rankings');
+  if (!ctx) return;
+
+  const res = await API.get('/groups');
+  const groups = res?.data?.data || [];
+  const sel = document.getElementById('filter-group');
+  sel.innerHTML = '<option value="">Seleccionar grupo</option>' + groups.map(g => `<option value="${g.id}">${g.name}</option>`).join('');
+  if (groups.length) { sel.value = groups[0].id; loadRankings(); }
+})();
+
+async function loadRankings() {
+  const groupId = document.getElementById('filter-group').value;
+  const period = document.getElementById('filter-period').value;
+  const year = document.getElementById('filter-year').value;
+  if (!groupId) { Toast.warning('Selecciona un grupo.'); return; }
+
+  const res = await API.get('/grades/rankings', { groupId, period, year });
+  if (!res?.ok) { Toast.error('Error al cargar rankings.'); return; }
+  const rankings = res.data.data || [];
+
+  document.getElementById('ranking-count').textContent = `${rankings.length} alumnos`;
+  renderPodium(rankings);
+  renderTable(rankings);
+}
+
+function renderPodium(rankings) {
+  const podium = document.getElementById('podium');
+  if (!rankings.length) { podium.classList.add('hidden'); return; }
+  podium.classList.remove('hidden');
+
+  const medals = ['🥇','🥈','🥉'];
+  const heights = ['h-32','h-24','h-20'];
+  const colors = [
+    'from-yellow-400 to-amber-500',
+    'from-slate-300 to-slate-400',
+    'from-amber-600 to-amber-700',
+  ];
+  const orders = [rankings[1], rankings[0], rankings[2]];
+  const positions = [1, 0, 2];
+
+  ['podium-2','podium-1','podium-3'].forEach((id, i) => {
+    const student = orders[i];
+    const pos = positions[i];
+    const el = document.getElementById(id);
+    if (!student) { el.innerHTML = ''; return; }
+    const initials = (student.student_name||'?')[0].toUpperCase();
+    el.innerHTML = `
+      <div class="w-14 h-14 rounded-full bg-gradient-to-br ${colors[pos]} flex items-center justify-center text-white font-display font-800 text-xl mx-auto mb-3 shadow-lg ring-4 ring-white/20">
+        ${initials}
+      </div>
+      <p class="font-display font-700 text-sm text-[var(--text-primary)] leading-tight mb-1">${student.student_name}</p>
+      <p class="font-display font-800 text-lg ${pos===0?'text-amber-400':pos===1?'text-slate-400':'text-amber-600'}">${student.average?.toFixed(1)||'—'}</p>
+      <div class="bg-gradient-to-t ${colors[pos]} ${heights[pos]} rounded-t-xl mt-3 flex items-center justify-center">
+        <span class="text-2xl">${medals[pos]}</span>
+      </div>`;
+  });
+
+  anime({ targets:'.podium-card', opacity:[0,1], translateY:[30,0], delay:anime.stagger(150), duration:600, easing:'easeOutElastic(1,.6)' });
+}
+
+function renderTable(rankings) {
+  const tbody = document.getElementById('rankings-tbody');
+  if (!rankings.length) {
+    tbody.innerHTML = '<tr><td colspan="6" class="text-center py-10 text-[var(--text-tertiary)]">No hay calificaciones finales registradas.</td></tr>';
+    return;
+  }
+
+  const levelMap = avg => {
+    if (avg >= 9) return ['badge-success','Excelente'];
+    if (avg >= 8) return ['badge-info','Muy Bueno'];
+    if (avg >= 7) return ['badge-purple','Bueno'];
+    if (avg >= 6) return ['badge-warning','Suficiente'];
+    return ['badge-danger','Insuficiente'];
+  };
+
+  const rankIcons = { 1:'🥇',2:'🥈',3:'🥉' };
+
+  tbody.innerHTML = rankings.map(r => {
+    const [cls, label] = levelMap(r.average);
+    return `<tr class="${r.rank <= 3 ? 'bg-[var(--bg-hover)]' : ''}">
+      <td class="text-center">
+        <span class="font-display font-800 text-lg ${r.rank===1?'rank-1':r.rank===2?'rank-2':r.rank===3?'rank-3':'text-[var(--text-secondary)]'}">
+          ${rankIcons[r.rank] || `#${r.rank}`}
+        </span>
+      </td>
+      <td>
+        <div class="flex items-center gap-2">
+          <div class="w-8 h-8 rounded-full flex items-center justify-center text-white font-700 text-xs flex-shrink-0"
+            style="background:linear-gradient(135deg,var(--color-primary),var(--color-secondary))">
+            ${(r.student_name||'?')[0]}
+          </div>
+          <span class="font-600 text-sm">${r.student_name}</span>
+        </div>
+      </td>
+      <td class="text-sm text-[var(--text-secondary)]">${r.group_name||'—'}</td>
+      <td class="text-center text-sm">${r.subjects_count}</td>
+      <td class="text-center">
+        <span class="font-display font-800 text-xl ${r.average>=9?'grade-excellent':r.average>=7?'grade-good':r.average>=6?'grade-regular':'grade-fail'}">${r.average?.toFixed(1)||'—'}</span>
+      </td>
+      <td class="text-center"><span class="badge ${cls}">${label}</span></td>
+    </tr>`;
+  }).join('');
+
+  anime({ targets:'#rankings-tbody tr', opacity:[0,1], translateX:[-10,0], delay:anime.stagger(40), duration:300 });
+}
+</script>
+<style>
+.podium-card { transition: transform 0.2s; }
+.podium-card:hover { transform: translateY(-4px); }
+</style>
+</body>
+</html>

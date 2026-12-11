@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+  <meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Dashboard Global — UniVex Platform</title>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet"/>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/animejs/3.2.1/anime.min.js"></script>
+  <link rel="stylesheet" href="../assets/css/platform.css"/>
+  <script>tailwind.config={darkMode:'class',theme:{extend:{fontFamily:{display:['Syne','sans-serif'],body:['DM Sans','sans-serif']}}}}</script>
+</head>
+<body class="font-body">
+<div class="platform-layout">
+  <aside id="platform-sidebar" class="platform-sidebar"></aside>
+  <div id="sidebar-overlay" class="p-sidebar-overlay"></div>
+  <div class="platform-main">
+    <header id="platform-header" class="platform-header"></header>
+    <main id="page-content" class="platform-content">
+
+      <!-- KPI Row -->
+      <div id="kpi-grid" class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+        <div class="p-stat-card animate-pulse h-28"></div>
+        <div class="p-stat-card animate-pulse h-28"></div>
+        <div class="p-stat-card animate-pulse h-28"></div>
+        <div class="p-stat-card animate-pulse h-28"></div>
+      </div>
+
+      <!-- Revenue + Plan distribution row -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
+
+        <!-- MRR Card -->
+        <div class="p-card p-6">
+          <h3 class="font-display font-700 text-base text-white mb-4 flex items-center gap-2">💰 Ingresos Recurrentes</h3>
+          <div id="revenue-content" class="space-y-3"></div>
+        </div>
+
+        <!-- Plan distribution -->
+        <div class="p-card p-6">
+          <h3 class="font-display font-700 text-base text-white mb-4 flex items-center gap-2">📊 Distribución por Plan</h3>
+          <div id="plan-dist" class="space-y-3"></div>
+        </div>
+
+        <!-- Quick actions -->
+        <div class="p-card p-6">
+          <h3 class="font-display font-700 text-base text-white mb-4 flex items-center gap-2">⚡ Acciones Rápidas</h3>
+          <div class="space-y-2">
+            <a href="new-tenant.html" class="flex items-center gap-3 p-3 rounded-xl hover:bg-indigo-500/10 transition-all group">
+              <span class="text-lg">🏫</span>
+              <span class="text-sm text-gray-400 group-hover:text-white transition-colors">Nueva Institución</span>
+              <svg class="w-4 h-4 ml-auto text-gray-600 group-hover:text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+            </a>
+            <a href="tenants.html" class="flex items-center gap-3 p-3 rounded-xl hover:bg-indigo-500/10 transition-all group">
+              <span class="text-lg">🔍</span>
+              <span class="text-sm text-gray-400 group-hover:text-white transition-colors">Ver todas las instituciones</span>
+              <svg class="w-4 h-4 ml-auto text-gray-600 group-hover:text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+            </a>
+            <a href="sessions.html" class="flex items-center gap-3 p-3 rounded-xl hover:bg-indigo-500/10 transition-all group">
+              <span class="text-lg">🟢</span>
+              <span class="text-sm text-gray-400 group-hover:text-white transition-colors">Sesiones activas ahora</span>
+              <svg class="w-4 h-4 ml-auto text-gray-600 group-hover:text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+            </a>
+            <a href="subscriptions.html" class="flex items-center gap-3 p-3 rounded-xl hover:bg-indigo-500/10 transition-all group">
+              <span class="text-lg">⚠️</span>
+              <span class="text-sm text-gray-400 group-hover:text-white transition-colors">Suscripciones por vencer</span>
+              <svg class="w-4 h-4 ml-auto text-gray-600 group-hover:text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+            </a>
+          </div>
+        </div>
+      </div>
+
+      <!-- Recent tenants + Platform audit -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+
+        <!-- Recent tenants -->
+        <div class="p-card">
+          <div class="p-5 border-b flex items-center justify-between" style="border-color:var(--p-border)">
+            <h3 class="font-display font-700 text-base text-white">🏫 Instituciones Recientes</h3>
+            <a href="tenants.html" class="text-xs text-indigo-400 hover:text-indigo-300">Ver todas →</a>
+          </div>
+          <div id="recent-tenants" class="p-4 space-y-2"></div>
+        </div>
+
+        <!-- Platform audit -->
+        <div class="p-card">
+          <div class="p-5 border-b flex items-center justify-between" style="border-color:var(--p-border)">
+            <h3 class="font-display font-700 text-base text-white">🛡️ Actividad de Plataforma</h3>
+            <a href="platform-audit.html" class="text-xs text-indigo-400 hover:text-indigo-300">Ver log →</a>
+          </div>
+          <div id="platform-activity" class="p-4 space-y-2"></div>
+        </div>
+      </div>
+
+    </main>
+  </div>
+</div>
+<div id="toast-container"></div>
+<script src="../assets/js/platform.js"></script>
+<script>
+(async () => {
+  const admin = await PlatformShell.init('Dashboard Global', 'overview');
+  if (!admin) return;
+
+  const [statsRes, tenantsRes, auditRes] = await Promise.all([
+    PlatformAPI.get('/platform/stats'),
+    PlatformAPI.get('/platform/tenants', { limit: 5 }),
+    PlatformAPI.get('/platform/audit', { limit: 8 }),
+  ]);
+
+  if (!statsRes?.ok) { PToast.error('Error al cargar estadísticas.'); return; }
+
+  const stats = statsRes.data.data;
+  renderKPIs(stats);
+  renderRevenue(stats);
+  renderPlanDist(stats);
+  renderRecentTenants(tenantsRes?.data?.data || []);
+  renderPlatformAudit(auditRes?.data?.data || []);
+
+  anime({ targets:'.p-stat-card', opacity:[0,1], translateY:[16,0], delay:anime.stagger(70), duration:450, easing:'easeOutExpo' });
+  anime({ targets:'.p-card', opacity:[0,1], translateY:[12,0], delay:anime.stagger(80, { start:200 }), duration:400 });
+})();
+
+function renderKPIs(s) {
+  const kpis = [
+    { label:'Instituciones', value:s.tenants.total, sub:`${s.tenants.active} activas · ${s.tenants.trial} en trial`, icon:'🏫', color:'from-indigo-500 to-purple-600' },
+    { label:'Usuarios Totales', value:s.users.total.toLocaleString(), sub:`${s.users.students} alumnos · ${s.users.teachers} profesores`, icon:'👥', color:'from-blue-500 to-indigo-600' },
+    { label:'MRR', value:`$${s.revenue.mrr.toLocaleString()}`, sub:`ARR: $${s.revenue.arr.toLocaleString()}`, icon:'💰', color:'from-emerald-500 to-teal-600' },
+    { label:'Sesiones Hoy', value:s.activity.activeSessions, sub:'últimas 24 horas', icon:'🟢', color:'from-amber-500 to-orange-600' },
+  ];
+  document.getElementById('kpi-grid').innerHTML = kpis.map(k => `
+    <div class="p-stat-card opacity-0">
+      <div class="flex items-start justify-between mb-3">
+        <div class="w-11 h-11 rounded-xl bg-gradient-to-br ${k.color} flex items-center justify-center text-xl">${k.icon}</div>
+        <span class="text-xs text-gray-500">${k.sub}</span>
+      </div>
+      <div class="font-display font-800 text-3xl text-white mb-0.5 mrr-glow">${k.value}</div>
+      <div class="text-sm text-gray-400">${k.label}</div>
+    </div>`).join('');
+}
+
+function renderRevenue(s) {
+  const plans = { starter:{price:299,color:'text-blue-400'}, professional:{price:599,color:'text-purple-400'}, enterprise:{price:1299,color:'text-amber-400'} };
+  const dist = s.planDistribution || {};
+  document.getElementById('revenue-content').innerHTML = `
+    <div class="text-center mb-4">
+      <div class="font-display font-800 text-4xl text-indigo-400 mrr-glow">$${s.revenue.mrr.toLocaleString()}</div>
+      <div class="text-sm text-gray-500 mt-1">MRR · ARR $${s.revenue.arr.toLocaleString()}</div>
+    </div>
+    ${Object.entries(plans).map(([name,p]) => {
+      const count = dist[name] || 0;
+      const revenue = count * p.price;
+      return `<div class="flex items-center justify-between p-2.5 rounded-xl" style="background:rgba(99,102,241,0.05)">
+        <div class="flex items-center gap-2">
+          <span class="p-badge p-badge-${name}">${name}</span>
+          <span class="text-xs text-gray-400">${count} inst.</span>
+        </div>
+        <span class="text-sm font-700 ${p.color}">$${revenue.toLocaleString()}/mes</span>
+      </div>`;
+    }).join('')}`;
+}
+
+function renderPlanDist(s) {
+  const dist = s.planDistribution || {};
+  const total = Object.values(dist).reduce((a,b)=>a+b,0);
+  const colors = { starter:'bg-blue-500', professional:'bg-purple-500', enterprise:'bg-amber-500' };
+  document.getElementById('plan-dist').innerHTML = Object.entries(dist).map(([name, count]) => {
+    const pct = total ? Math.round(count/total*100) : 0;
+    return `
+      <div>
+        <div class="flex justify-between mb-1">
+          <span class="text-sm text-gray-300 capitalize">${name}</span>
+          <span class="text-sm font-700 text-gray-300">${count} (${pct}%)</span>
+        </div>
+        <div class="p-progress"><div class="p-progress-fill ${colors[name]||'bg-indigo-500'}" style="width:${pct}%"></div></div>
+      </div>`;
+  }).join('') || '<p class="text-sm text-gray-500">Sin datos.</p>';
+}
+
+function renderRecentTenants(tenants) {
+  const el = document.getElementById('recent-tenants');
+  if (!tenants.length) { el.innerHTML = '<p class="text-sm text-gray-500 text-center py-4">Sin instituciones.</p>'; return; }
+  el.innerHTML = tenants.map(t => `
+    <div class="flex items-center gap-3 p-2.5 rounded-xl hover:bg-indigo-500/5 transition-all cursor-pointer" onclick="window.location.href='tenant-detail.html?id=${t.id}'">
+      <div class="tenant-logo text-sm">${(t.school_name||t.name)[0].toUpperCase()}</div>
+      <div class="flex-1 min-w-0">
+        <p class="text-sm font-600 text-white truncate">${t.school_name||t.name}</p>
+        <p class="text-xs text-gray-500">${t.slug} · ${t.students} alumnos</p>
+      </div>
+      <div class="flex flex-col items-end gap-1">
+        <span class="p-badge p-badge-${t.status}">${t.status}</span>
+        <span class="p-badge p-badge-${t.plan} text-[10px]">${t.plan}</span>
+      </div>
+    </div>`).join('');
+}
+
+function renderPlatformAudit(logs) {
+  const el = document.getElementById('platform-activity');
+  if (!logs.length) { el.innerHTML = '<p class="text-sm text-gray-500 text-center py-4">Sin actividad.</p>'; return; }
+  const actionIcon = { CREATE_TENANT:'🆕', UPDATE_TENANT:'✏️', SUSPEND_TENANT:'🚫', ACTIVATE_TENANT:'✅', DELETE_TENANT:'🗑️', IMPERSONATE_TENANT:'👤', SELF_REGISTER:'📝', UPDATE_SUBSCRIPTION:'💳' };
+  el.innerHTML = logs.map(l => `
+    <div class="flex items-start gap-3 p-2.5 rounded-xl hover:bg-indigo-500/5 transition-all">
+      <span class="text-base flex-shrink-0 mt-0.5">${actionIcon[l.action]||'📋'}</span>
+      <div class="flex-1 min-w-0">
+        <p class="text-sm text-gray-300"><span class="font-600 text-white">${l.admin_name||'Sistema'}</span> · <span class="text-indigo-400">${l.action}</span></p>
+        <p class="text-xs text-gray-500 truncate">${l.tenant_name||'—'} · ${new Date(l.created_at).toLocaleString('es-MX')}</p>
+      </div>
+    </div>`).join('');
+}
+</script>
+</body>
+</html>

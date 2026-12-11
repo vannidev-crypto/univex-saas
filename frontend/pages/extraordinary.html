@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="auto">
+<head>
+  <meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Extraordinarios — UniVex</title>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet"/>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/animejs/3.2.1/anime.min.js"></script>
+  <link rel="stylesheet" href="../assets/css/main.css"/>
+  <script>tailwind.config={darkMode:'class',theme:{extend:{fontFamily:{display:['Syne','sans-serif'],body:['DM Sans','sans-serif']}}}}</script>
+</head>
+<body class="font-body bg-[var(--bg-base)] text-[var(--text-primary)]">
+<div class="dashboard-layout">
+  <aside id="app-sidebar" class="sidebar"></aside>
+  <div id="sidebar-overlay" class="sidebar-overlay"></div>
+  <div class="main-content">
+    <header id="app-header" class="top-header"></header>
+    <main id="page-content" class="page-content">
+
+      <!-- Alert banner -->
+      <div class="mb-6 p-4 rounded-2xl bg-amber-500/10 border border-amber-500/20 flex items-start gap-3">
+        <span class="text-2xl">⚠️</span>
+        <div>
+          <p class="font-700 text-sm text-amber-600 dark:text-amber-400">Alumnos en Examen Extraordinario</p>
+          <p class="text-sm text-[var(--text-secondary)] mt-0.5">Estos alumnos no aprobaron con la calificación mínima y requieren examen extraordinario para acreditar.</p>
+        </div>
+      </div>
+
+      <!-- Filters -->
+      <div class="glass-card rounded-2xl p-4 mb-6 flex flex-wrap gap-3 items-end">
+        <div class="flex-1 min-w-[140px]">
+          <label class="form-label">Grupo</label>
+          <select id="filter-group" class="form-select"></select>
+        </div>
+        <div class="flex-1 min-w-[120px]">
+          <label class="form-label">Período</label>
+          <input id="filter-period" class="input-field px-3 py-2.5 rounded-xl w-full" value="2024-A"/>
+        </div>
+        <div class="flex-1 min-w-[100px]">
+          <label class="form-label">Año</label>
+          <input id="filter-year" class="input-field px-3 py-2.5 rounded-xl w-full" value="2024"/>
+        </div>
+        <button onclick="loadExtraordinary()" class="btn-primary px-5 py-2.5 rounded-xl text-sm">Filtrar</button>
+      </div>
+
+      <!-- Stats -->
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
+        <div class="stat-card text-center"><div id="ex-total" class="font-display font-800 text-3xl text-amber-400 mb-1">—</div><div class="text-sm text-[var(--text-secondary)]">Materias pendientes</div></div>
+        <div class="stat-card text-center"><div id="ex-students" class="font-display font-800 text-3xl text-red-400 mb-1">—</div><div class="text-sm text-[var(--text-secondary)]">Alumnos afectados</div></div>
+        <div class="stat-card text-center"><div id="ex-avg" class="font-display font-800 text-3xl text-blue-400 mb-1">—</div><div class="text-sm text-[var(--text-secondary)]">Promedio de reprobados</div></div>
+      </div>
+
+      <!-- Table -->
+      <div class="data-table-wrapper">
+        <div class="p-4 border-b border-[var(--border-color)]">
+          <h2 class="font-display font-700 text-base">Lista de Extraordinarios</h2>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="data-table">
+            <thead><tr>
+              <th>Alumno</th>
+              <th>Email</th>
+              <th>Materia</th>
+              <th>Grupo</th>
+              <th class="text-center">Calificación Final</th>
+              <th class="text-center">Pendiente</th>
+            </tr></thead>
+            <tbody id="extra-tbody">
+              <tr><td colspan="6" class="text-center py-10 text-[var(--text-tertiary)]">Selecciona filtros para ver extraordinarios.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<div id="toast-container"></div>
+<script src="../assets/js/theme.js"></script>
+<script src="../assets/js/api.js"></script>
+<script src="../assets/js/dashboard-shell.js"></script>
+<script>
+(async () => {
+  const ctx = await DashboardShell.init('Alumnos en Extraordinario', 'extraordinary');
+  if (!ctx) return;
+
+  const res = await API.get('/groups');
+  const groups = res?.data?.data || [];
+  const sel = document.getElementById('filter-group');
+  sel.innerHTML = '<option value="">Todos los grupos</option>' + groups.map(g => `<option value="${g.id}">${g.name}</option>`).join('');
+
+  await loadExtraordinary();
+})();
+
+async function loadExtraordinary() {
+  const tbody = document.getElementById('extra-tbody');
+  tbody.innerHTML = '<tr><td colspan="6" class="text-center py-8"><div class="spinner mx-auto"></div></td></tr>';
+
+  const params = {
+    year: document.getElementById('filter-year').value,
+    period: document.getElementById('filter-period').value,
+  };
+  const g = document.getElementById('filter-group').value;
+  if (g) params.groupId = g;
+
+  const res = await API.get('/grades/extraordinary', params);
+  if (!res?.ok) { Toast.error('Error al cargar datos.'); return; }
+  const data = res.data.data || [];
+
+  const uniqueStudents = new Set(data.map(d => d.id)).size;
+  const avg = data.length ? (data.reduce((s,d) => s + d.final_score, 0) / data.length).toFixed(1) : '—';
+  document.getElementById('ex-total').textContent = data.length;
+  document.getElementById('ex-students').textContent = uniqueStudents;
+  document.getElementById('ex-avg').textContent = avg;
+
+  if (!data.length) {
+    tbody.innerHTML = '<tr><td colspan="6" class="text-center py-10 text-green-400">🎉 ¡Ningún alumno en extraordinario para estos filtros!</td></tr>';
+    return;
+  }
+
+  tbody.innerHTML = data.map(d => {
+    const scoreColor = d.final_score >= 5 ? 'grade-regular' : 'grade-fail';
+    return `<tr>
+      <td>
+        <div class="flex items-center gap-2">
+          <div class="w-7 h-7 rounded-full bg-gradient-to-br from-amber-400 to-orange-500 flex items-center justify-center text-white text-xs font-700">${(d.student_name||'?')[0]}</div>
+          <span class="font-600 text-sm">${d.student_name}</span>
+        </div>
+      </td>
+      <td class="text-sm text-[var(--text-secondary)]">${d.email||'—'}</td>
+      <td>
+        <span class="font-600 text-sm">${d.subject_name}</span>
+        <span class="text-xs text-[var(--text-tertiary)] ml-1">(${d.subject_code})</span>
+      </td>
+      <td class="text-sm text-[var(--text-secondary)]">${d.group_name||'—'}</td>
+      <td class="text-center font-display font-800 text-xl ${scoreColor}">${d.final_score}</td>
+      <td class="text-center"><span class="badge badge-warning">Extraordinario</span></td>
+    </tr>`;
+  }).join('');
+
+  anime({ targets:'#extra-tbody tr', opacity:[0,1], translateX:[-8,0], delay:anime.stagger(40), duration:300 });
+}
+</script>
+</body>
+</html>

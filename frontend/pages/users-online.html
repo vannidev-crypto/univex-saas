@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="auto">
+<head>
+  <meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Usuarios en Línea — UniVex</title>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet"/>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/animejs/3.2.1/anime.min.js"></script>
+  <link rel="stylesheet" href="../assets/css/main.css"/>
+  <script>tailwind.config={darkMode:'class',theme:{extend:{fontFamily:{display:['Syne','sans-serif'],body:['DM Sans','sans-serif']}}}}</script>
+</head>
+<body class="font-body bg-[var(--bg-base)] text-[var(--text-primary)]">
+<div class="dashboard-layout">
+  <aside id="app-sidebar" class="sidebar"></aside>
+  <div id="sidebar-overlay" class="sidebar-overlay"></div>
+  <div class="main-content">
+    <header id="app-header" class="top-header"></header>
+    <main id="page-content" class="page-content">
+
+      <!-- Live indicator -->
+      <div class="flex items-center gap-3 mb-6">
+        <div class="flex items-center gap-2 px-4 py-2 rounded-full glass-card text-sm">
+          <div class="notif-dot"></div>
+          <span class="font-600 text-[var(--text-primary)]">Monitoreo en tiempo real</span>
+          <span class="text-[var(--text-tertiary)]">· Actualiza cada 30s</span>
+        </div>
+        <button onclick="loadOnline()" class="btn-secondary px-4 py-2 rounded-xl text-sm">↻ Actualizar</button>
+      </div>
+
+      <!-- Online count -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-6">
+        <div class="stat-card col-span-2 sm:col-span-1">
+          <div class="flex items-center gap-3 mb-2">
+            <div class="stat-icon bg-green-500/15"><span class="text-xl">🟢</span></div>
+          </div>
+          <div id="online-count" class="font-display font-800 text-4xl text-green-400">—</div>
+          <div class="text-sm text-[var(--text-secondary)] mt-1">Usuarios en línea</div>
+        </div>
+        <div class="stat-card text-center">
+          <div id="count-teacher" class="font-display font-800 text-2xl text-blue-400">—</div>
+          <div class="text-xs text-[var(--text-secondary)] mt-1">Profesores</div>
+        </div>
+        <div class="stat-card text-center">
+          <div id="count-student" class="font-display font-800 text-2xl text-purple-400">—</div>
+          <div class="text-xs text-[var(--text-secondary)] mt-1">Alumnos</div>
+        </div>
+        <div class="stat-card text-center">
+          <div id="count-admin" class="font-display font-800 text-2xl text-amber-400">—</div>
+          <div class="text-xs text-[var(--text-secondary)] mt-1">Admin / Director</div>
+        </div>
+      </div>
+
+      <!-- Session table -->
+      <div class="data-table-wrapper">
+        <div class="p-4 border-b border-[var(--border-color)] flex items-center justify-between">
+          <h2 class="font-display font-700 text-base">Sesiones Activas</h2>
+          <span id="last-updated" class="text-xs text-[var(--text-tertiary)]"></span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="data-table">
+            <thead><tr>
+              <th>Usuario</th>
+              <th>Rol</th>
+              <th>IP</th>
+              <th>Inicio de sesión</th>
+              <th>Última actividad</th>
+              <th class="text-center">Estado</th>
+            </tr></thead>
+            <tbody id="online-tbody">
+              <tr><td colspan="6" class="text-center py-8"><div class="spinner mx-auto"></div></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<div id="toast-container"></div>
+<script src="../assets/js/theme.js"></script>
+<script src="../assets/js/api.js"></script>
+<script src="../assets/js/dashboard-shell.js"></script>
+<script>
+let refreshInterval;
+
+(async () => {
+  const ctx = await DashboardShell.init('Usuarios en Línea', 'users-online');
+  if (!ctx) return;
+  if (ctx.user.role !== 'superuser') { window.location.href = 'dashboard.html'; return; }
+  await loadOnline();
+  refreshInterval = setInterval(loadOnline, 30000);
+})();
+
+window.addEventListener('beforeunload', () => clearInterval(refreshInterval));
+
+async function loadOnline() {
+  const res = await API.get('/users/online');
+  if (!res?.ok) return;
+  const sessions = res.data.data || [];
+
+  document.getElementById('online-count').textContent = sessions.length;
+  document.getElementById('last-updated').textContent = `Actualizado: ${new Date().toLocaleTimeString('es-MX')}`;
+
+  const counts = { teacher:0, student:0, admin:0 };
+  sessions.forEach(s => {
+    if (s.role === 'teacher') counts.teacher++;
+    else if (s.role === 'student') counts.student++;
+    else counts.admin++;
+  });
+  document.getElementById('count-teacher').textContent = counts.teacher;
+  document.getElementById('count-student').textContent = counts.student;
+  document.getElementById('count-admin').textContent = counts.admin;
+
+  const tbody = document.getElementById('online-tbody');
+  const roleColors = DashboardShell.ROLE_COLORS;
+  const roleLabels = DashboardShell.ROLE_LABELS;
+
+  if (!sessions.length) {
+    tbody.innerHTML = '<tr><td colspan="6" class="text-center py-10 text-[var(--text-tertiary)]">No hay usuarios activos en este momento.</td></tr>';
+    return;
+  }
+
+  const now = new Date();
+  tbody.innerHTML = sessions.map(s => {
+    const lastAct = new Date(s.last_activity);
+    const diffMs = now - lastAct;
+    const diffMin = Math.floor(diffMs / 60000);
+    const actStr = diffMin < 1 ? 'Hace un momento' : `Hace ${diffMin} min`;
+    const isActive = diffMin < 5;
+    return `<tr>
+      <td>
+        <div class="flex items-center gap-2">
+          <div class="relative">
+            <div class="w-8 h-8 rounded-full bg-gradient-to-br from-[var(--color-primary)] to-[var(--color-secondary)] flex items-center justify-center text-white text-xs font-700">${(s.username||'?')[0].toUpperCase()}</div>
+            <div class="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-[var(--bg-surface-solid)] ${isActive?'bg-green-400':'bg-amber-400'}"></div>
+          </div>
+          <div>
+            <p class="text-sm font-600">${s.first_name} ${s.last_name}</p>
+            <p class="text-xs text-[var(--text-tertiary)]">@${s.username}</p>
+          </div>
+        </div>
+      </td>
+      <td><span class="badge ${roleColors[s.role]||'badge-info'}">${roleLabels[s.role]||s.role}</span></td>
+      <td class="text-xs font-mono text-[var(--text-secondary)]">${s.ip_address||'—'}</td>
+      <td class="text-xs text-[var(--text-secondary)]">${new Date(s.created_at).toLocaleString('es-MX')}</td>
+      <td class="text-xs text-[var(--text-secondary)]">${actStr}</td>
+      <td class="text-center">
+        <span class="badge ${isActive?'badge-success':'badge-warning'}">${isActive?'Activo':'Inactivo'}</span>
+      </td>
+    </tr>`;
+  }).join('');
+
+  anime({ targets:'#online-tbody tr', opacity:[0,1], delay:anime.stagger(40), duration:250 });
+}
+</script>
+</body>
+</html>
